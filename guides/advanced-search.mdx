@@ -1,0 +1,337 @@
+---
+title: "Advanced Google Search: Operators, Filters, and Pagination"
+sidebarTitle: "Advanced Search"
+description: "Learn how to use query operators, date filters, language restrictions, and pagination to build precise and powerful Google Search integrations."
+---
+
+Basic keyword queries will only get you so far. The Google Custom Search API unlocks a rich set of tools — inline query operators, dedicated filter parameters, pagination controls, date sorting, and site scoping — that let you build targeted, high-signal search experiences. This guide takes you beyond `q=hello+world` and shows you how to apply each of these techniques in real integrations.
+
+---
+
+## Query Operators in the API
+
+Google's familiar search operators work exactly the same when embedded inside the `q` parameter. You don't need extra parameters — just include the operator directly in the query string.
+
+| Operator | Syntax | Effect |
+|----------|--------|--------|
+| `site:` | `site:example.com` | Limits results to a specific domain |
+| `filetype:` | `filetype:pdf` | Returns only files of the specified type |
+| `intitle:` | `intitle:privacy` | Matches pages that have the word in their `<title>` |
+| `inurl:` | `inurl:docs` | Matches pages with the word in the URL |
+| `before:` | `before:2024-01-01` | Results published before a given date (YYYY-MM-DD) |
+| `after:` | `after:2023-06-01` | Results published after a given date (YYYY-MM-DD) |
+| `-` (exclude) | `-spam` | Excludes pages containing the term |
+| `"…"` (exact) | `"machine learning"` | Requires an exact phrase match |
+
+Here's how you compose complex queries using these operators in your API calls:
+
+<CodeGroup>
+  ```js Node.js
+  const API_KEY = process.env.GOOGLE_API_KEY;
+  const CX = process.env.GOOGLE_CX;
+
+  // Find PDF reports about climate change published after 2023
+  const query = 'climate change report filetype:pdf after:2023-01-01';
+
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", API_KEY);
+  url.searchParams.set("cx", CX);
+  url.searchParams.set("q", query);
+
+  const response = await fetch(url.toString());
+  const data = await response.json();
+  console.log(data.items ?? []);
+  ```
+
+  ```python Python
+  import os
+  import requests
+
+  API_KEY = os.environ["GOOGLE_API_KEY"]
+  CX = os.environ["GOOGLE_CX"]
+
+  # Find PDF reports about climate change published after 2023
+  query = "climate change report filetype:pdf after:2023-01-01"
+
+  params = {"key": API_KEY, "cx": CX, "q": query}
+
+  response = requests.get(
+      "https://www.googleapis.com/customsearch/v1", params=params
+  )
+  response.raise_for_status()
+  data = response.json()
+  print(data.get("items", []))
+  ```
+</CodeGroup>
+
+---
+
+## Applying Filters via Parameters
+
+In addition to inline operators, the API provides dedicated query parameters for filtering results. These keep your `q` value clean and are easier to control programmatically.
+
+| Parameter | Example Value | Effect |
+|-----------|---------------|--------|
+| `dateRestrict` | `d7` | Restricts results to the past 7 days (`d`, `w`, `m`, `y` units) |
+| `lr` | `lang_en` | Limits results to a specific language (`lang_fr`, `lang_de`, etc.) |
+| `gl` | `us` | Boosts results relevant to the specified country (ISO 3166-1 alpha-2) |
+| `safe` | `active` | Enables SafeSearch (`active` or `off`) |
+| `fileType` | `pdf` | Restricts results to a given file extension (alternative to `filetype:` operator) |
+| `imgType` | `photo` | For image searches: `clipart`, `face`, `lineart`, `news`, `photo` |
+| `rights` | `cc_publicdomain` | Filters by usage rights / Creative Commons license |
+
+<CodeGroup>
+  ```js Node.js
+  const API_KEY = process.env.GOOGLE_API_KEY;
+  const CX = process.env.GOOGLE_CX;
+
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", API_KEY);
+  url.searchParams.set("cx", CX);
+  url.searchParams.set("q", "open source machine learning");
+  url.searchParams.set("lr", "lang_en");       // English results only
+  url.searchParams.set("gl", "us");            // Boost US relevance
+  url.searchParams.set("dateRestrict", "m3");  // Past 3 months
+  url.searchParams.set("safe", "active");      // SafeSearch on
+
+  const response = await fetch(url.toString());
+  const data = await response.json();
+  console.log(data.items ?? []);
+  ```
+
+  ```python Python
+  import os
+  import requests
+
+  API_KEY = os.environ["GOOGLE_API_KEY"]
+  CX = os.environ["GOOGLE_CX"]
+
+  params = {
+      "key": API_KEY,
+      "cx": CX,
+      "q": "open source machine learning",
+      "lr": "lang_en",       # English results only
+      "gl": "us",            # Boost US relevance
+      "dateRestrict": "m3",  # Past 3 months
+      "safe": "active",      # SafeSearch on
+  }
+
+  response = requests.get(
+      "https://www.googleapis.com/customsearch/v1", params=params
+  )
+  response.raise_for_status()
+  data = response.json()
+  print(data.get("items", []))
+  ```
+</CodeGroup>
+
+---
+
+## Pagination
+
+The Custom Search API returns a maximum of 10 results per request. To retrieve more pages, use the `start` parameter to offset the result window. The first page starts at `start=1`, the second at `start=11`, the third at `start=21`, and so on (up to `start=91` for the tenth page — Google limits programmatic access to the first 100 results).
+
+The `num` parameter controls how many results are returned per call (1–10, default 10). Reducing `num` is useful if you only need a few results and want to preserve quota.
+
+The total estimated result count is available at `data.searchInformation.totalResults`, though this is an approximation and may change between pages.
+
+<CodeGroup>
+  ```js Node.js
+  // paginate.mjs — Fetches up to maxPages pages of results
+  const API_KEY = process.env.GOOGLE_API_KEY;
+  const CX = process.env.GOOGLE_CX;
+
+  async function fetchPage(query, start = 1, num = 10) {
+    const url = new URL("https://www.googleapis.com/customsearch/v1");
+    url.searchParams.set("key", API_KEY);
+    url.searchParams.set("cx", CX);
+    url.searchParams.set("q", query);
+    url.searchParams.set("start", String(start));
+    url.searchParams.set("num", String(num));
+
+    const response = await fetch(url.toString());
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+    return response.json();
+  }
+
+  async function paginatedSearch(query, maxPages = 3) {
+    const allResults = [];
+
+    for (let page = 0; page < maxPages; page++) {
+      const start = page * 10 + 1; // 1, 11, 21, ...
+      console.log(`Fetching page ${page + 1} (start=${start})...`);
+
+      const data = await fetchPage(query, start);
+      const items = data.items ?? [];
+
+      if (items.length === 0) {
+        console.log("No more results.");
+        break;
+      }
+
+      allResults.push(...items);
+
+      // Respect quota — add a small delay between pages
+      if (page < maxPages - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      }
+    }
+
+    return allResults;
+  }
+
+  const results = await paginatedSearch("TypeScript best practices", 3);
+  console.log(`Total results collected: ${results.length}`);
+  results.forEach((item, i) => console.log(`[${i + 1}] ${item.title}`));
+  ```
+
+  ```python Python
+  import os
+  import time
+  import requests
+
+  API_KEY = os.environ["GOOGLE_API_KEY"]
+  CX = os.environ["GOOGLE_CX"]
+  BASE_URL = "https://www.googleapis.com/customsearch/v1"
+
+
+  def fetch_page(query: str, start: int = 1, num: int = 10) -> dict:
+      params = {"key": API_KEY, "cx": CX, "q": query, "start": start, "num": num}
+      response = requests.get(BASE_URL, params=params)
+      response.raise_for_status()
+      return response.json()
+
+
+  def paginated_search(query: str, max_pages: int = 3) -> list:
+      all_results = []
+
+      for page in range(max_pages):
+          start = page * 10 + 1  # 1, 11, 21, ...
+          print(f"Fetching page {page + 1} (start={start})...")
+
+          data = fetch_page(query, start=start)
+          items = data.get("items", [])
+
+          if not items:
+              print("No more results.")
+              break
+
+          all_results.extend(items)
+
+          # Respect quota — add a small delay between pages
+          if page < max_pages - 1:
+              time.sleep(0.5)
+
+      return all_results
+
+
+  results = paginated_search("TypeScript best practices", max_pages=3)
+  print(f"Total results collected: {len(results)}")
+  for i, item in enumerate(results, start=1):
+      print(f"[{i}] {item['title']}")
+  ```
+</CodeGroup>
+
+---
+
+## Sorting by Date
+
+By default, the API returns results ranked by relevance. You can switch to date-based sorting using the `sort=date` parameter, which surfaces the most recently published pages first.
+
+```
+https://www.googleapis.com/customsearch/v1?key=KEY&cx=CX&q=ai+news&sort=date
+```
+
+**When to use date sorting:**
+
+- News monitoring feeds where recency matters more than relevance score
+- Research workflows tracking newly published papers or documentation
+- Alert-style systems checking for updates to a specific topic
+
+**When to avoid it:**
+
+- General-purpose search where page quality and relevance should drive ranking
+- Queries where freshness isn't meaningful (e.g., evergreen reference material)
+
+<CodeGroup>
+  ```js Node.js
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", process.env.GOOGLE_API_KEY);
+  url.searchParams.set("cx", process.env.GOOGLE_CX);
+  url.searchParams.set("q", "AI news");
+  url.searchParams.set("sort", "date");
+
+  const response = await fetch(url.toString());
+  const data = await response.json();
+  console.log(data.items ?? []);
+  ```
+
+  ```python Python
+  import os, requests
+
+  params = {
+      "key": os.environ["GOOGLE_API_KEY"],
+      "cx": os.environ["GOOGLE_CX"],
+      "q": "AI news",
+      "sort": "date",
+  }
+
+  response = requests.get(
+      "https://www.googleapis.com/customsearch/v1", params=params
+  )
+  response.raise_for_status()
+  print(response.json().get("items", []))
+  ```
+</CodeGroup>
+
+---
+
+## Site-Scoped Searches
+
+To restrict results to a single domain, you can either embed `site:example.com` in your `q` string or use the dedicated `siteSearch` and `siteSearchFilter` parameters. The dedicated parameters are cleaner for programmatic use because they don't pollute the query string.
+
+| Parameter | Values | Description |
+|-----------|--------|-------------|
+| `siteSearch` | e.g., `docs.example.com` | The domain to scope the search to |
+| `siteSearchFilter` | `i` (include) / `e` (exclude) | Whether to include or exclude the specified domain |
+
+<CodeGroup>
+  ```js Node.js
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", process.env.GOOGLE_API_KEY);
+  url.searchParams.set("cx", process.env.GOOGLE_CX);
+  url.searchParams.set("q", "authentication");
+  url.searchParams.set("siteSearch", "docs.example.com");
+  url.searchParams.set("siteSearchFilter", "i"); // "i" = include only this site
+
+  const response = await fetch(url.toString());
+  const data = await response.json();
+  console.log(data.items ?? []);
+  ```
+
+  ```python Python
+  import os, requests
+
+  params = {
+      "key": os.environ["GOOGLE_API_KEY"],
+      "cx": os.environ["GOOGLE_CX"],
+      "q": "authentication",
+      "siteSearch": "docs.example.com",
+      "siteSearchFilter": "i",  # "i" = include only this site
+  }
+
+  response = requests.get(
+      "https://www.googleapis.com/customsearch/v1", params=params
+  )
+  response.raise_for_status()
+  print(response.json().get("items", []))
+  ```
+</CodeGroup>
+
+To exclude a domain from results instead, set `siteSearchFilter` to `e`. This is useful for suppressing low-quality or irrelevant domains from appearing in results.
+
+<Note>
+  **Mind your daily quota.** Every API request — including each paginated page — counts as one query against your quota. The free tier grants **100 queries per day**. A three-page paginated search consumes three queries. If you need more, you can purchase additional quota at $5 per 1,000 queries in the Google Cloud Console. Cache responses aggressively for repeated or near-identical queries to stay within limits.
+</Note>

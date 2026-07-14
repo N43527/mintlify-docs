@@ -1,0 +1,250 @@
+---
+title: "Set Up Google Alerts and Webhook Notifications"
+sidebarTitle: "Notifications"
+description: "Configure Google Alerts for email notifications and use webhooks to receive real-time push notifications when search results change."
+---
+
+Staying on top of a fast-moving topic shouldn't require running manual searches every day. Google gives you two complementary notification mechanisms: **Google Alerts**, which monitors the web on your behalf and delivers results to your inbox on a schedule you choose, and **API webhooks**, which push a structured JSON payload to your server the moment a monitored query surfaces new results. Use Alerts for lightweight, human-facing monitoring and webhooks when you need programmatic, real-time integration with your own systems.
+
+---
+
+## Google Alerts
+
+Google Alerts is a free, no-code monitoring service built into your Google Account. You configure a search query, tell Google how often to check for new results, and receive email summaries whenever matching content appears on the web.
+
+### Creating an Alert
+
+<Steps>
+  <Step title="Go to Google Alerts">
+    Navigate to [google.com/alerts](https://www.google.com/alerts) while signed in to your Google Account. You'll see a search bar at the top and any existing alerts listed below it.
+  </Step>
+
+  <Step title="Enter your query">
+    Type your search query into the **"Create an alert about…"** box. Use the same operators you'd use in Google Search — for example, `"climate change" site:reuters.com` or `intitle:"product launch" after:2024-01-01`. A live preview of matching results appears below the search box as you type, so you can validate your query before saving.
+  </Step>
+
+  <Step title="Configure alert options">
+    Click **"Show options"** to expand the settings panel. Configure each option to match your monitoring needs:
+
+    | Option | Choices | Recommendation |
+    |--------|---------|----------------|
+    | **How often** | As-it-happens · At most once a day · At most once a week | Use *as-it-happens* for breaking news; *daily* for most research workflows |
+    | **Sources** | Automatic · News · Blogs · Web · Video · Books · Discussions · Finance | *Automatic* works well by default; narrow to *News* for media monitoring |
+    | **Language** | Any language or a specific language | Match the language of your audience or target publication |
+    | **Region** | Any region or a specific country | Useful for localised PR monitoring or regional research |
+    | **How many** | Only the best results · All results | Start with *best results* to reduce noise; switch to *all results* only if you need comprehensive coverage |
+    | **Deliver to** | Your Gmail address or an RSS feed URL | Use *RSS feed* to consume alerts programmatically in a feed reader or automation tool |
+  </Step>
+
+  <Step title="Create the alert">
+    Click **"Create Alert"**. Google begins monitoring immediately. For *as-it-happens* alerts, you may receive your first email within minutes if matching content already exists.
+  </Step>
+</Steps>
+
+### Managing and Deleting Alerts
+
+All your active alerts are listed on [google.com/alerts](https://www.google.com/alerts). From this page you can:
+
+- **Edit** an alert by clicking the pencil icon — useful for refining a query or changing the frequency after you see how noisy initial results are.
+- **Delete** an alert by clicking the trash icon next to it. Deletion is immediate.
+- **Pause** email delivery by switching the delivery target to an RSS feed, then stopping your feed reader subscription — the alert keeps running without sending emails.
+
+---
+
+## API Webhooks
+
+Webhooks give your application real-time, server-to-server notifications. Instead of polling the Custom Search API on a schedule, you register an HTTPS endpoint on your server. When a monitored query has new results, Google's search notification service sends an HTTP POST to your endpoint with a JSON payload describing the new results.
+
+### Registering a Webhook Endpoint
+
+Before Google can deliver notifications to you, your endpoint must:
+
+1. **Be publicly reachable** over HTTPS with a valid TLS certificate (self-signed certificates are not accepted in production).
+2. **Respond to a verification handshake** — when you register the endpoint, Google sends a GET request with a `hub.challenge` query parameter; your handler must echo back the value of that parameter with a `200 OK` response.
+3. **Accept POST requests** with a JSON body for live event delivery.
+
+Register your endpoint by calling the Webhooks API:
+
+```bash
+curl -X POST https://searchapi.google.com/v1/webhooks \
+  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "callbackUrl": "https://your-server.example.com/webhooks/search",
+    "queries": ["brand mention site:twitter.com", "competitor product launch"],
+    "frequency": "realtime"
+  }'
+```
+
+A successful registration returns a `webhookId` you can use to update or delete the webhook later.
+
+### Webhook Payload
+
+When new results are detected, Google POSTs the following JSON structure to your `callbackUrl`:
+
+```json
+{
+  "event": "new_results",
+  "webhookId": "wh_a1b2c3d4e5f6",
+  "query": "brand mention site:twitter.com",
+  "timestamp": "2024-07-15T09:32:11Z",
+  "results": [
+    {
+      "title": "Example Brand mentioned in latest product review",
+      "link": "https://twitter.com/user/status/123456789",
+      "snippet": "Just tried Example Brand's new feature — genuinely impressed.",
+      "displayLink": "twitter.com",
+      "publishedAt": "2024-07-15T09:28:00Z"
+    },
+    {
+      "title": "Example Brand expands to APAC markets",
+      "link": "https://techcrunch.com/2024/07/15/example-brand-apac/",
+      "snippet": "Example Brand today announced its expansion into the Asia-Pacific region...",
+      "displayLink": "techcrunch.com",
+      "publishedAt": "2024-07-15T09:05:00Z"
+    }
+  ]
+}
+```
+
+### Verifying the Request Signature
+
+Every webhook delivery includes an `X-Google-Signature` header containing an HMAC-SHA256 signature of the raw request body, computed using your webhook's secret key. Always verify this signature before processing the payload to confirm the request genuinely originated from Google.
+
+<CodeGroup>
+  ```js Node.js
+  // webhook-handler.mjs
+  import express from "express";
+  import crypto from "crypto";
+
+  const app = express();
+  const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET; // Set during webhook registration
+
+  // Parse raw body so we can verify the HMAC signature before JSON parsing
+  app.use(
+    "/webhooks/search",
+    express.raw({ type: "application/json" })
+  );
+
+  // Verification handshake (GET) — echo back hub.challenge
+  app.get("/webhooks/search", (req, res) => {
+    const challenge = req.query["hub.challenge"];
+    if (!challenge) {
+      return res.status(400).send("Missing hub.challenge");
+    }
+    return res.status(200).send(challenge);
+  });
+
+  // Live event delivery (POST)
+  app.post("/webhooks/search", (req, res) => {
+    // 1. Verify the signature
+    const signature = req.headers["x-google-signature"];
+    const expectedSignature = crypto
+      .createHmac("sha256", WEBHOOK_SECRET)
+      .update(req.body)
+      .digest("hex");
+
+    if (
+      !signature ||
+      !crypto.timingSafeEqual(
+        Buffer.from(signature),
+        Buffer.from(expectedSignature)
+      )
+    ) {
+      console.warn("Invalid webhook signature — request rejected.");
+      return res.status(401).json({ error: "Invalid signature" });
+    }
+
+    // 2. Parse and handle the payload
+    const payload = JSON.parse(req.body.toString());
+    const { event, query, timestamp, results } = payload;
+
+    console.log(`[${timestamp}] Event: ${event} | Query: "${query}"`);
+    results.forEach((result) => {
+      console.log(`  → ${result.title}`);
+      console.log(`    ${result.link}`);
+    });
+
+    // 3. Acknowledge receipt immediately — process asynchronously if needed
+    return res.status(200).json({ received: true });
+  });
+
+  app.listen(3000, () => console.log("Webhook handler listening on port 3000"));
+  ```
+
+  ```python Python
+  # webhook_handler.py — Install: pip install flask
+  import hashlib
+  import hmac
+  import json
+  import os
+  from flask import Flask, Response, jsonify, request
+
+  app = Flask(__name__)
+  WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"].encode()  # Set during webhook registration
+
+
+  # Verification handshake (GET) — echo back hub.challenge
+  @app.get("/webhooks/search")
+  def verify_webhook():
+      challenge = request.args.get("hub.challenge")
+      if not challenge:
+          return jsonify({"error": "Missing hub.challenge"}), 400
+      return Response(challenge, status=200, mimetype="text/plain")
+
+
+  # Live event delivery (POST)
+  @app.post("/webhooks/search")
+  def receive_webhook():
+      raw_body = request.get_data()
+
+      # 1. Verify the signature
+      signature = request.headers.get("X-Google-Signature", "")
+      expected = hmac.new(WEBHOOK_SECRET, raw_body, hashlib.sha256).hexdigest()
+
+      if not hmac.compare_digest(signature, expected):
+          app.logger.warning("Invalid webhook signature — request rejected.")
+          return jsonify({"error": "Invalid signature"}), 401
+
+      # 2. Parse and handle the payload
+      payload = json.loads(raw_body)
+      event = payload.get("event")
+      query = payload.get("query")
+      timestamp = payload.get("timestamp")
+      results = payload.get("results", [])
+
+      print(f"[{timestamp}] Event: {event} | Query: \"{query}\"")
+      for result in results:
+          print(f"  → {result['title']}")
+          print(f"    {result['link']}")
+
+      # 3. Acknowledge receipt immediately
+      return jsonify({"received": True}), 200
+
+
+  if __name__ == "__main__":
+      app.run(port=3000)
+  ```
+</CodeGroup>
+
+---
+
+## Notification Frequency
+
+Choosing the right frequency depends on how time-sensitive your use case is and how much noise you can tolerate.
+
+| Use Case | Recommended Frequency | Rationale |
+|----------|-----------------------|-----------|
+| Breaking news monitoring, incident detection | **Real-time** (webhook) | Minutes matter; delay defeats the purpose |
+| Competitive intelligence, brand monitoring | **Daily digest** (Alert or webhook daily batch) | Daily summaries are easier to act on without overwhelming your team |
+| Market research, academic topic tracking | **Weekly digest** | Low signal-to-noise over short windows; weekly batches surface meaningful trends |
+| Evergreen content (SEO backlink monitoring) | **Weekly or monthly** | Changes happen slowly; frequent pings waste quota |
+| Automated pipelines (feed into a database) | **Real-time webhook** | Programmatic consumers benefit from push over pull |
+
+For webhook-based integrations, consider debouncing bursts of notifications for the same query within a short window — if you receive 12 payloads in 30 seconds about the same topic, batching them before writing to a database reduces write pressure without losing any results.
+
+---
+
+<Tip>
+  For the complete webhook API reference — including all registration parameters, supported frequency values, signature verification details, and endpoint management endpoints (list, update, delete) — see the [Webhook API Reference](/api/webhooks).
+</Tip>

@@ -1,47 +1,135 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with Google Search API"
+sidebarTitle: "Quickstart"
+description: "Learn how to create a Google account, generate an API key, and execute your first search query in under 10 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+This guide walks you through everything you need to make your first successful search request using the Google Custom Search API. Whether you're building a search-powered application, automating research workflows, or just exploring what the API can do, you'll go from zero to a live JSON response in under 10 minutes.
 
 ## Prerequisites
 
-Before you begin, you must have:
+Before you begin, make sure you have the following:
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- A **Google account** (or the ability to create one at [accounts.google.com](https://accounts.google.com))
+- **Node.js v18+** or **Python 3.8+** if you want to run the code examples locally
+- A stable **internet connection**
 
-## Get started
+---
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+  <Step title="Create a Google Account">
+    If you already have a Google account, skip to the next step. Otherwise, head to [accounts.google.com](https://accounts.google.com/signup) and complete the sign-up flow.
 
-    ```bash
-    your-cli init
-    ```
+    Once your account is created, sign in. All Google Cloud and API services are tied to your Google identity, so this is the foundation for everything that follows.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash
-    your-cli start
-    ```
+  <Step title="Enable the Custom Search API">
+    Google's APIs are managed through the Cloud Console. Follow these steps to enable the Custom Search API for your project:
+
+    1. Go to [console.cloud.google.com](https://console.cloud.google.com).
+    2. Click the project dropdown at the top of the page and select **New Project**. Give it a name (for example, `my-search-app`) and click **Create**.
+    3. Once your project is active, open the left-hand navigation menu and go to **APIs & Services > Library**.
+    4. In the search bar, type **Custom Search API** and select it from the results.
+    5. Click **Enable**.
+
+    The API is now active for your project and ready to accept authenticated requests.
   </Step>
+
+  <Step title="Generate an API Key">
+    With the API enabled, you need a credential that identifies your requests.
+
+    1. In the Cloud Console, navigate to **APIs & Services > Credentials**.
+    2. Click **+ Create Credentials** at the top of the page and choose **API Key**.
+    3. Google will generate a key immediately and display it in a dialog. **Copy it now** and store it somewhere safe (for example, in a `.env` file).
+
+    <Note>
+      Restrict your API key before using it in any real application. In the Credentials dashboard, click **Edit API key**, then limit it to the **Custom Search API** and, if possible, to specific IP addresses or HTTP referrers. This prevents unauthorized use if the key is ever exposed.
+    </Note>
+
+    You'll also need a **Custom Search Engine ID (cx)**. Create one at [programmablesearchengine.google.com](https://programmablesearchengine.google.com), configure which sites to search, and copy the engine's ID from its **Setup** page.
+  </Step>
+
+  <Step title="Make Your First Search Request">
+    You now have everything you need: an API key and a search engine ID. Substitute them into the examples below to run your first query.
+
+    <CodeGroup>
+
+    ```bash curl
+    curl "https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=hello+world"
+    ```
+
+    ```js Node.js
+    // Requires Node.js 18+ (native fetch) or install node-fetch for older versions
+    // npm install node-fetch   ← only needed for Node < 18
+
+    const API_KEY = process.env.GOOGLE_API_KEY;
+    const CX      = process.env.GOOGLE_CX;
+    const query   = "hello world";
+
+    const url = `https://www.googleapis.com/customsearch/v1?key=${API_KEY}&cx=${CX}&q=${encodeURIComponent(query)}`;
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error(`Request failed: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+
+    console.log(`About ${data.searchInformation.totalResults} results`);
+    data.items?.forEach((item, i) => {
+      console.log(`\n[${i + 1}] ${item.title}`);
+      console.log(`    ${item.link}`);
+      console.log(`    ${item.snippet}`);
+    });
+    ```
+
+    </CodeGroup>
+
+    Replace `YOUR_API_KEY` with the key you copied in the previous step and `YOUR_CX` with your Custom Search Engine ID.
+  </Step>
+
+  <Step title="Explore the Response">
+    A successful request returns a JSON object. Here's a trimmed example so you know what to expect:
+
+    ```json
+    {
+      "kind": "customsearch#search",
+      "searchInformation": {
+        "totalResults": "2730000000",
+        "searchTime": 0.391234,
+        "formattedTotalResults": "2,730,000,000",
+        "formattedSearchTime": "0.39"
+      },
+      "items": [
+        {
+          "title": "Hello, World! — Wikipedia",
+          "link": "https://en.wikipedia.org/wiki/%22Hello,_World!%22_program",
+          "snippet": "A 'Hello, World!' program is generally a computer program that ignores any input and outputs or displays a message similar to 'Hello, World!'."
+        }
+      ]
+    }
+    ```
+
+    Key fields to know:
+
+    | Field | Description |
+    |---|---|
+    | `kind` | Always `customsearch#search` — confirms the response type |
+    | `searchInformation.totalResults` | Estimated number of matching documents |
+    | `searchInformation.searchTime` | How long the query took on Google's servers (in seconds) |
+    | `items[].title` | The page title of a result |
+    | `items[].link` | The canonical URL of the result |
+    | `items[].snippet` | A short excerpt from the page relevant to your query |
+
+    By default the API returns up to **10 results per page**. Use the `start` query parameter (e.g., `&start=11`) to paginate through additional results.
+  </Step>
+
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+---
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+<Tip>
+  Now that you've made your first request, dive deeper into what the API can do. Read the [Authentication guide](/authentication) to learn how to secure your credentials and add OAuth 2.0 for user-level services, then check out the [API Overview](/api/overview) for the full list of endpoints, parameters, and response schemas.
 </Tip>

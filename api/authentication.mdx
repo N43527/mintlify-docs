@@ -1,0 +1,77 @@
+---
+title: "Authenticate Google Custom Search API Requests"
+sidebarTitle: "Auth"
+description: "How to pass your Google API key with every Custom Search request using the key query parameter or Authorization header."
+---
+
+Every request you send to the Google Custom Search API must be authenticated with a valid Google API key. Without a key, the API returns a `401 Unauthorized` error and no results are served. Your API key identifies your project, enforces your quota, and lets Google attribute usage to your account so you can monitor consumption in the Cloud Console.
+
+<Warning>
+  Never embed your API key in client-side JavaScript, mobile app binaries, or public repositories. An exposed key can be scraped and abused by others, exhausting your quota or generating unexpected charges. Always proxy Custom Search requests through your own server-side code.
+</Warning>
+
+## Using the `key` Query Parameter
+
+The most straightforward authentication method is appending your API key as a `key` query parameter on every request URL:
+
+```
+https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=example
+```
+
+Replace `YOUR_API_KEY` with your actual key and `YOUR_CX` with your Custom Search Engine ID. Every request — regardless of which other parameters you include — must carry this parameter.
+
+<ParamField query="key" type="string" required>
+  Your Google API key obtained from the Cloud Console. This key identifies your project, enforces quota limits, and must be included with every Custom Search API request. Example: `AIzaSyD-9tSrke72PouQMnMX-a7eZSW0jkFMBWY`.
+</ParamField>
+
+## Using the Authorization Header
+
+As an alternative to the query parameter, you can pass your API key in the HTTP `Authorization` header using the `Bearer` scheme. This approach is preferred when you want to keep credentials out of server access logs that record full request URLs.
+
+```bash
+curl -H "Authorization: Bearer YOUR_API_KEY" \
+  "https://www.googleapis.com/customsearch/v1?cx=YOUR_CX&q=example"
+```
+
+Both methods are equally valid. Do not use both simultaneously — if both are present, the `key` query parameter takes precedence.
+
+## Creating an API Key
+
+To generate a Google API key for the Custom Search API, follow these steps in the [Google Cloud Console](https://console.cloud.google.com/):
+
+1. Open the Cloud Console and select or create a **project**.
+2. In the left navigation, go to **APIs & Services → Library**.
+3. Search for **Custom Search API** and click **Enable**.
+4. Go to **APIs & Services → Credentials**.
+5. Click **Create Credentials** and select **API Key**.
+6. Copy the generated key and store it securely (for example, in an environment variable or a secrets manager).
+
+Your new key is active immediately. You can create multiple keys per project — for example, one per environment (development, staging, production).
+
+## Restricting Your API Key
+
+Google strongly recommends restricting every API key to reduce the blast radius if it is accidentally exposed. You can set two types of restrictions from **APIs & Services → Credentials → Edit API Key**:
+
+**Application restrictions** limit which clients can use the key:
+- **HTTP referrers** — allow only specific website domains (for browser-side proxies)
+- **IP addresses** — allow only your server's IP or CIDR range (recommended for server-to-server calls)
+- **Android / iOS apps** — restrict to a specific app identifier and certificate fingerprint
+
+**API restrictions** limit which APIs the key can call:
+- Select **Restrict key** and choose **Custom Search API** from the list so the key cannot be reused to call other Google APIs even if stolen.
+
+Combining both types of restrictions (for example, IP restriction + API restriction to Custom Search only) gives you defense in depth.
+
+## OAuth 2.0
+
+OAuth 2.0 is **not required** for the Custom Search API. The API returns public search results and does not access user-specific data, so a simple API key is sufficient for all operations described in this reference.
+
+If you are building a broader application that calls other Google APIs on behalf of signed-in users (such as Google Drive or Gmail), you will need OAuth 2.0 for those APIs. In a Node.js environment, the [`googleapis`](https://www.npmjs.com/package/googleapis) library handles the full OAuth 2.0 flow — including token refresh — with minimal boilerplate. The same library also supports API-key-only calls to Custom Search.
+
+## Common Auth Errors
+
+| HTTP Status | Reason | Fix |
+|---|---|---|
+| `401 Unauthorized` | The `key` parameter is missing or the key string is malformed. | Ensure every request includes `?key=YOUR_API_KEY` or the `Authorization: Bearer` header with a valid key value. |
+| `403 Forbidden` | The key exists but is blocked — either the Custom Search API is not enabled for your project, the key's API restrictions exclude Custom Search, or the requesting IP / referrer does not match the key's application restrictions. | Go to Cloud Console → APIs & Services → Library and confirm Custom Search API is enabled. Review the key's restrictions under Credentials. |
+| `429 Too Many Requests` | Your project has exceeded its daily query quota or per-second rate limit. | Check your quota in Cloud Console → APIs & Services → Custom Search API → Quotas. Implement exponential back-off for retries, or upgrade to a paid quota tier. |

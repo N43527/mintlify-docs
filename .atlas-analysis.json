@@ -1,0 +1,97 @@
+{
+  "projectType": "saas",
+  "projectName": "Google",
+  "projectDescription": "A cloud-based platform that helps users search, organize, and act on information across the web and connected services.",
+  "theme": "luma",
+  "primaryColor": "#ef7025",
+  "lightColor": "#eec9bc",
+  "darkColor": "#4fa1ab",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/overview",
+              "concepts/search",
+              "concepts/results",
+              "concepts/filters"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/basic-search",
+              "guides/advanced-search",
+              "guides/integrations",
+              "guides/notifications"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/account",
+              "configuration/preferences",
+              "configuration/security"
+            ]
+          },
+          {
+            "group": "Troubleshooting",
+            "pages": [
+              "troubleshooting/faq",
+              "troubleshooting/common-issues"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/search",
+              "api/results",
+              "api/filters",
+              "api/webhooks"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Powerful full-text search across the web and connected services",
+    "Advanced filtering and query operators",
+    "Personalized search results and recommendations",
+    "Integrations with third-party tools and services",
+    "Real-time notifications and alerts",
+    "REST API for programmatic access",
+    "Secure account and preference management"
+  ],
+  "publicApiSurface": [
+    "GET /search — execute a search query",
+    "GET /results/{id} — retrieve a specific result",
+    "POST /filters — apply advanced filters to a query",
+    "POST /webhooks — register a webhook endpoint",
+    "GET /account — retrieve account details",
+    "PUT /account/preferences — update user preferences"
+  ]
+}

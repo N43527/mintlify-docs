@@ -1,0 +1,174 @@
+---
+title: "Filter Parameters for Google Custom Search API"
+sidebarTitle: "Filters"
+description: "Reference for all filter and refinement parameters accepted by the Google Custom Search API, including date, language, region, and file type."
+---
+
+Filters let you narrow, sort, and refine search results without embedding logic directly in the `q` query string. By separating your intent (what you are looking for) from your constraints (where, when, in what language, of what type), you write cleaner code and make it easier to build dynamic UIs where users toggle individual filter controls. All filter parameters are additive — you can combine as many as needed in a single request.
+
+## Date Filters
+
+Control the freshness and ordering of results based on when pages were indexed.
+
+<ParamField query="dateRestrict" type="string">
+  Restricts results to documents that Google indexed within a relative time window before the current date. The format is a unit letter followed by a positive integer:
+
+  | Value | Meaning |
+  |---|---|
+  | `d1` | Last 1 day |
+  | `d7` | Last 7 days |
+  | `w2` | Last 2 weeks |
+  | `m3` | Last 3 months |
+  | `y1` | Last 1 year |
+
+  Use `d[N]` for days, `w[N]` for weeks, `m[N]` for months, and `y[N]` for years. For example, to find content published in the last 48 hours, pass `dateRestrict=d2`. This parameter filters by Google's index date, which may lag the actual publication date by hours or days.
+</ParamField>
+
+<ParamField query="sort" type="string">
+  Controls the ranking order of results. Pass `sort=date` to rank by freshness (most recently indexed first) instead of Google's default relevance ranking. Useful for news feeds, changelog aggregators, and any application where recency matters more than authority.
+
+  Combine `sort=date` with `dateRestrict` to get the most recent content within a specific window — for example, the 10 newest articles from the past week.
+</ParamField>
+
+## Language & Region
+
+Target results to specific languages and geographic audiences.
+
+<ParamField query="lr" type="string">
+  Language restrict. Limits results to documents written in the specified language. Use the format `lang_` followed by an [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) language code. Examples:
+
+  | Value | Language |
+  |---|---|
+  | `lang_en` | English |
+  | `lang_fr` | French |
+  | `lang_de` | German |
+  | `lang_es` | Spanish |
+  | `lang_ja` | Japanese |
+  | `lang_zh-CN` | Simplified Chinese |
+
+  When omitted, results are returned in any language. Note that this restricts the language of the result document, not the language of the query itself — you can query in English and still restrict results to French-language pages.
+</ParamField>
+
+<ParamField query="gl" type="string">
+  Geolocation. Biases search results toward content relevant to the specified country. Accepts a two-letter [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) country code such as `us`, `gb`, `de`, `fr`, `jp`, or `br`. This influences ranking but does not hard-restrict results to that country — pages from other countries may still appear if they are highly relevant.
+</ParamField>
+
+<ParamField query="hl" type="string">
+  Host language. Sets the language of the user interface elements Google uses to format the response, such as labels in the `searchInformation` object. Accepts a language code such as `en`, `fr`, or `de`. This does not filter result documents — use `lr` for that. Pass `hl` when you want response metadata (like `formattedTotalResults`) to appear in a specific language.
+</ParamField>
+
+## Content Filters
+
+Filter results by content safety level, file format, and usage rights.
+
+<ParamField query="safe" type="string">
+  Safe Search level. Controls whether explicit or adult content is included in results.
+
+  | Value | Behavior |
+  |---|---|
+  | `active` | Filters explicit images, video, and text from results. |
+  | `off` | Disables Safe Search filtering. |
+
+  Defaults to the setting configured in your Custom Search Engine. For any application that may be accessed by minors or in a workplace context, always explicitly set `safe=active`.
+</ParamField>
+
+<ParamField query="fileType" type="string">
+  Restricts results to documents with the specified file extension. Accepts a single extension without a leading dot. Common values:
+
+  | Value | Type |
+  |---|---|
+  | `pdf` | PDF documents |
+  | `doc` / `docx` | Microsoft Word |
+  | `xls` / `xlsx` | Microsoft Excel |
+  | `ppt` / `pptx` | Microsoft PowerPoint |
+  | `txt` | Plain text |
+  | `csv` | Comma-separated values |
+
+  Equivalent to appending `filetype:pdf` to your `q` parameter, but cleaner when used programmatically alongside other filters.
+</ParamField>
+
+<ParamField query="rights" type="string">
+  Filters results by Creative Commons license type. Useful for finding openly licensed content. Accepted values include:
+
+  | Value | License |
+  |---|---|
+  | `cc_publicdomain` | Public domain |
+  | `cc_attribute` | CC Attribution (CC BY) |
+  | `cc_sharealike` | CC Share-Alike |
+  | `cc_noncommercial` | CC Non-Commercial |
+  | `cc_nonderived` | CC No Derivatives |
+
+  Values can be combined with a pipe (`|`), for example `cc_attribute|cc_sharealike`. Note that Google cannot guarantee license accuracy — always verify the license on the destination page before using content commercially.
+</ParamField>
+
+## Site Filters
+
+Restrict, exclude, or require terms based on the source domain or content.
+
+<ParamField query="siteSearch" type="string">
+  Restricts or biases results to a specific domain or subdomain. For example, `siteSearch=docs.example.com` focuses results on that subdomain. Works in conjunction with `siteSearchFilter` to control whether the domain is included or excluded.
+</ParamField>
+
+<ParamField query="siteSearchFilter" type="string">
+  Controls how `siteSearch` is applied. Accepted values:
+
+  | Value | Behavior |
+  |---|---|
+  | `i` | Include — return only results from `siteSearch` domain |
+  | `e` | Exclude — return results from all sites *except* `siteSearch` domain |
+
+  Defaults to `i` when `siteSearch` is set. Use `e` to exclude a site that is over-represented in results (for example, to exclude Wikipedia when you want more diverse sources).
+</ParamField>
+
+<ParamField query="exactTerms" type="string">
+  Requires that all results contain this exact phrase. Equivalent to wrapping a phrase in quotes within the `q` parameter (`"exact phrase"`), but keeps your intent cleaner when combined with other filters. Only one phrase is supported per request.
+</ParamField>
+
+<ParamField query="excludeTerms" type="string">
+  Ensures that results do not contain this word or phrase. Equivalent to prefixing a term with `-` in the `q` parameter. Use this to eliminate results about an unwanted topic without cluttering the user's visible query string. Only one term or phrase is supported per request.
+</ParamField>
+
+## Image Filters
+
+The following parameters apply only when `searchType=image` is set. They have no effect on standard web searches.
+
+<ParamField query="imgSize" type="string">
+  Filters images by size category. Accepted values: `huge`, `icon`, `large`, `medium`, `small`, `xlarge`, `xxlarge`. For example, use `imgSize=large` to avoid returning tiny thumbnail images and `imgSize=icon` when you only need small icons.
+</ParamField>
+
+<ParamField query="imgType" type="string">
+  Filters images by type. Accepted values: `clipart`, `face`, `lineart`, `stock`, `photo`, `animated`. Use `photo` for photographic images or `clipart` for illustrations and icons.
+</ParamField>
+
+<ParamField query="imgColorType" type="string">
+  Filters images by color type. Accepted values: `color`, `gray`, `mono`, `trans`. Use `trans` to find images with transparent backgrounds (useful for logos and icons), `gray` for grayscale images, and `mono` for black-and-white images.
+</ParamField>
+
+<ParamField query="imgDominantColor" type="string">
+  Filters images by their dominant color. Accepted values: `black`, `blue`, `brown`, `gray`, `green`, `orange`, `pink`, `purple`, `red`, `teal`, `white`, `yellow`. Useful for design tools or e-commerce applications where color matching matters.
+</ParamField>
+
+## Example: Multi-Filter Request
+
+The following example searches for English-language PDF documents published in the last month, with Safe Search enabled, restricted to a specific domain:
+
+**Full URL:**
+```
+https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=climate+change+report&dateRestrict=m1&lr=lang_en&safe=active&fileType=pdf&siteSearch=un.org&siteSearchFilter=i
+```
+
+**cURL:**
+```bash
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_CX" \
+  --data-urlencode "q=climate change report" \
+  --data-urlencode "dateRestrict=m1" \
+  --data-urlencode "lr=lang_en" \
+  --data-urlencode "safe=active" \
+  --data-urlencode "fileType=pdf" \
+  --data-urlencode "siteSearch=un.org" \
+  --data-urlencode "siteSearchFilter=i"
+```
+
+This request returns up to 10 PDF documents from `un.org` matching "climate change report", published within the past month, in English, with adult content filtered out. Adjust each parameter independently to match your application's requirements.

@@ -1,0 +1,253 @@
+---
+title: "Integrate Google Search into Your Application or Workflow"
+sidebarTitle: "Integrations"
+description: "Connect Google Search to your web app, mobile app, or automation workflow using the REST API, Zapier, or server-side SDKs."
+---
+
+Google Search can live anywhere in your product stack — embedded in a web frontend, proxied through a backend API, wired into a no-code automation, or even surfaced inside a Google Workspace document. This guide covers the most common integration patterns: a browser-side REST call, a secure server-side proxy in Node.js and Python, a Zapier workflow, and a Google Workspace Add-on. Pick the pattern that fits your architecture and follow the example code to get up and running.
+
+---
+
+## Web Application Integration
+
+You can call the Custom Search API directly from a browser using the Fetch API. This is the fastest path to a working prototype, but it comes with an important caveat.
+
+```js
+// Minimal browser-side search (prototype only — see warning below)
+async function search(query) {
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", "YOUR_API_KEY");
+  url.searchParams.set("cx", "YOUR_CX");
+  url.searchParams.set("q", query);
+
+  const response = await fetch(url.toString());
+  if (!response.ok) throw new Error(`Error: ${response.status}`);
+  return response.json();
+}
+
+search("web components").then((data) => console.log(data.items ?? []));
+```
+
+<Warning>
+  **Never expose your API key in client-side code.** Any visitor to your site can view the page source or intercept network requests and extract a key that's embedded in the browser. A stolen key can be used to exhaust your quota or incur unexpected charges. For any production deployment, route all Custom Search API calls through your own backend endpoint and keep the key in a server-side environment variable. The server-side patterns below show exactly how to do this.
+</Warning>
+
+---
+
+## Server-Side Integration (Node.js)
+
+The recommended approach is a lightweight Express.js endpoint that accepts a search query from your frontend, calls the Custom Search API with your secret key, and returns the sanitized results. Your API key never leaves the server.
+
+```bash
+npm install express
+```
+
+<CodeGroup>
+  ```js Node.js
+  // server.mjs
+  import express from "express";
+
+  const app = express();
+  const PORT = process.env.PORT ?? 3000;
+
+  const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY;
+  const GOOGLE_CX = process.env.GOOGLE_CX;
+
+  if (!GOOGLE_API_KEY || !GOOGLE_CX) {
+    throw new Error("GOOGLE_API_KEY and GOOGLE_CX must be set as environment variables.");
+  }
+
+  /**
+   * GET /search?q=your+query&start=1
+   * Proxies the query to Google Custom Search and returns the items array.
+   */
+  app.get("/search", async (req, res) => {
+    const query = req.query.q?.trim();
+    const start = parseInt(req.query.start, 10) || 1;
+
+    if (!query) {
+      return res.status(400).json({ error: "Missing required parameter: q" });
+    }
+
+    try {
+      const url = new URL("https://www.googleapis.com/customsearch/v1");
+      url.searchParams.set("key", GOOGLE_API_KEY);
+      url.searchParams.set("cx", GOOGLE_CX);
+      url.searchParams.set("q", query);
+      url.searchParams.set("start", String(start));
+
+      const upstream = await fetch(url.toString());
+
+      if (!upstream.ok) {
+        const err = await upstream.json();
+        return res.status(upstream.status).json({
+          error: err?.error?.message ?? "Upstream API error",
+        });
+      }
+
+      const data = await upstream.json();
+
+      return res.json({
+        query,
+        totalResults: data.searchInformation?.totalResults ?? "0",
+        items: data.items ?? [],
+      });
+    } catch (error) {
+      console.error("Search proxy error:", error);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  app.listen(PORT, () => {
+    console.log(`Search proxy listening on http://localhost:${PORT}`);
+  });
+  ```
+
+  ```python Python
+  # server.py — Install deps: pip install flask requests
+  import os
+  import requests
+  from flask import Flask, jsonify, request
+
+  app = Flask(__name__)
+
+  GOOGLE_API_KEY = os.environ["GOOGLE_API_KEY"]
+  GOOGLE_CX = os.environ["GOOGLE_CX"]
+  GOOGLE_SEARCH_URL = "https://www.googleapis.com/customsearch/v1"
+
+
+  @app.get("/search")
+  def search():
+      query = request.args.get("q", "").strip()
+      start = request.args.get("start", 1, type=int)
+
+      if not query:
+          return jsonify({"error": "Missing required parameter: q"}), 400
+
+      params = {
+          "key": GOOGLE_API_KEY,
+          "cx": GOOGLE_CX,
+          "q": query,
+          "start": start,
+      }
+
+      try:
+          upstream = requests.get(GOOGLE_SEARCH_URL, params=params, timeout=10)
+          upstream.raise_for_status()
+      except requests.HTTPError:
+          err = upstream.json().get("error", {})
+          return jsonify({"error": err.get("message", "Upstream API error")}), upstream.status_code
+      except requests.RequestException as exc:
+          return jsonify({"error": str(exc)}), 500
+
+      data = upstream.json()
+
+      return jsonify({
+          "query": query,
+          "totalResults": data.get("searchInformation", {}).get("totalResults", "0"),
+          "items": data.get("items", []),
+      })
+
+
+  if __name__ == "__main__":
+      app.run(port=int(os.environ.get("PORT", 3000)))
+  ```
+</CodeGroup>
+
+Your frontend then calls `/search?q=your+query` on your own domain, and the API key stays safely on the server.
+
+---
+
+## Python Backend Integration
+
+If you're building a Python backend and want a self-contained Flask service, the example above doubles as a standalone microservice. To run it:
+
+```bash
+# Install dependencies
+pip install flask requests
+
+# Set credentials
+export GOOGLE_API_KEY="your_key_here"
+export GOOGLE_CX="your_cx_here"
+
+# Start the server
+python server.py
+```
+
+Then query it from your frontend or another service:
+
+```bash
+curl "http://localhost:3000/search?q=python+async+best+practices"
+```
+
+The response follows a consistent envelope format:
+
+```json
+{
+  "query": "python async best practices",
+  "totalResults": "4320000",
+  "items": [
+    {
+      "title": "Async IO in Python: A Complete Walkthrough",
+      "link": "https://realpython.com/async-io-python/",
+      "snippet": "A complete walkthrough of asyncio, the Python framework for writing concurrent code..."
+    }
+  ]
+}
+```
+
+---
+
+## Zapier / No-Code Integration
+
+You can connect the Google Custom Search API to hundreds of services using Zapier without writing any backend code. This pattern works well for automated research reports, Slack digests, or populating a spreadsheet with search results.
+
+**Steps to set up a Zap:**
+
+1. **Create a new Zap** at [zapier.com](https://zapier.com) and click **Create**.
+2. **Choose a trigger** — pick any trigger that provides a search term, for example:
+   - *Schedule by Zapier* (run daily at a set time with a static query), or
+   - *Google Sheets* (new row added with a query in column A).
+3. **Add an Action step** — search for **Webhooks by Zapier** and choose the **GET** action.
+4. **Configure the GET request:**
+   - **URL:** `https://www.googleapis.com/customsearch/v1`
+   - **Query String Params:**
+     | Key | Value |
+     |-----|-------|
+     | `key` | Your API key (store in Zapier's Secret store) |
+     | `cx` | Your Custom Search Engine ID |
+     | `q` | Map from your trigger field (e.g., `{{trigger.query}}`) |
+5. **Add downstream action steps** to process the results, for example:
+   - **Slack → Send Channel Message** — format `items[0].title` and `items[0].link` into a message body.
+   - **Google Sheets → Create Spreadsheet Row** — map `items[0..9]` fields to columns.
+   - **Gmail → Send Email** — compile results into an HTML digest.
+6. **Test and enable** the Zap.
+
+The Webhooks by Zapier GET action returns the full JSON response body. Use Zapier's built-in path syntax (e.g., `items__0__title`) to access nested fields in subsequent steps.
+
+---
+
+## Google Workspace Add-ons
+
+If your team works primarily in Google Docs, Sheets, or Slides, you can embed search directly into those surfaces using **Google Apps Script**. Apps Script runs server-side JavaScript inside Google's infrastructure, so your API key is stored as a Script Property and never exposed to end users.
+
+A typical pattern is a custom sidebar or menu item that calls `UrlFetchApp.fetch()` with your Custom Search API URL, parses the JSON response, and inserts results into the active document or sheet. You can publish the Add-on privately to your Google Workspace org via the [Apps Script editor](https://script.google.com) or list it publicly on the Google Workspace Marketplace. See [Google's Apps Script documentation](https://developers.google.com/apps-script) for full guidance on building and deploying Add-ons.
+
+---
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Advanced Search" icon="magnifying-glass" href="/guides/advanced-search">
+    Add query operators, date filters, pagination, and site scoping to your integration.
+  </Card>
+  <Card title="Webhook API Reference" icon="webhook" href="/api/webhooks">
+    Full reference for registering and managing webhook endpoints programmatically.
+  </Card>
+  <Card title="Account Configuration" icon="gear" href="/configuration/account">
+    Manage API keys, quotas, Custom Search Engines, and billing from your account settings.
+  </Card>
+  <Card title="API Overview" icon="book-open" href="/api/overview">
+    Explore the complete Custom Search JSON API parameter reference and response schema.
+  </Card>
+</CardGroup>

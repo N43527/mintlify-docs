@@ -1,0 +1,235 @@
+---
+title: "Google Search Webhooks: Real-Time Result Notifications"
+sidebarTitle: "Webhooks"
+description: "Register a webhook endpoint to receive real-time push notifications when Google Search detects new results for a monitored query."
+---
+
+Instead of repeatedly polling the Custom Search API to discover new results for a query, you can register a webhook and let Google push notifications directly to your server. When Google detects new or updated results for a monitored query, it sends an HTTP POST request to your endpoint with the new result data already embedded in the payload. This reference covers registering webhooks, validating incoming requests, understanding the payload structure, and managing your registered webhooks.
+
+<Note>
+  Webhook delivery is best-effort. Google does not guarantee delivery within a specific latency window, and transient infrastructure issues may occasionally cause delayed or missed notifications. For use cases where missing a result update would have material consequences — such as compliance monitoring or financial alerting — supplement webhook delivery with periodic polling using the [Search endpoint](/api/search) to ensure you do not miss any results.
+</Note>
+
+## Registering a Webhook
+
+Send a `POST` request to the webhooks endpoint to subscribe to notifications for a query:
+
+```
+POST https://www.googleapis.com/customsearch/v1/webhooks
+```
+
+The request body must be JSON. Include your API key as a query parameter.
+
+### Request Body Parameters
+
+<ParamField body="url" type="string" required>
+  The HTTPS URL of your server endpoint that will receive webhook notifications. Must be publicly reachable by Google's servers. HTTP (non-TLS) endpoints are rejected. Google will send a `POST` request to this URL each time new results are detected for the monitored query.
+</ParamField>
+
+<ParamField body="query" type="string" required>
+  The search query to monitor. Google watches this query and triggers a notification whenever its result set changes significantly — for example, when a new top result appears or an existing top result drops off the first page. Supports the same query syntax as the `q` parameter on the Search endpoint.
+</ParamField>
+
+<ParamField body="cx" type="string" required>
+  Your Custom Search Engine ID. The query is monitored within the context of this CSE, so only results that would appear for this engine are tracked. Must match the `cx` you use when calling the Search endpoint.
+</ParamField>
+
+<ParamField body="frequency" type="string">
+  How often Google checks the monitored query for changes and dispatches notifications. Accepted values:
+
+  | Value | Behavior |
+  |---|---|
+  | `realtime` | Google checks continuously and dispatches a notification within minutes of detecting a change. |
+  | `daily` | Google checks once per day and dispatches at most one notification per 24-hour period. |
+  | `weekly` | Google checks once per week and dispatches at most one notification per 7-day period. |
+
+  Defaults to `daily`. Use `realtime` only for queries where latency is critical, as it consumes quota more rapidly.
+</ParamField>
+
+### Example Registration Request
+
+```bash
+curl -X POST "https://www.googleapis.com/customsearch/v1/webhooks?key=YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://your-server.example.com/webhooks/google-search",
+    "query": "site:competitor.com",
+    "cx": "YOUR_CX",
+    "frequency": "realtime"
+  }'
+```
+
+### Example Registration Response
+
+```json
+{
+  "webhookId": "wh_a3f8c2d1e4b57690",
+  "url": "https://your-server.example.com/webhooks/google-search",
+  "query": "site:competitor.com",
+  "cx": "YOUR_CX",
+  "frequency": "realtime",
+  "createdAt": "2024-03-15T10:42:00Z",
+  "status": "active"
+}
+```
+
+Save the `webhookId` — you will need it to list or delete this webhook later.
+
+## Webhook Payload
+
+When Google detects new results for your monitored query, it sends an HTTP `POST` request to your registered `url`. The request body is JSON with the following structure:
+
+```json
+{
+  "event": "new_results",
+  "webhookId": "wh_a3f8c2d1e4b57690",
+  "query": "site:competitor.com",
+  "timestamp": "2024-03-15T14:22:37Z",
+  "results": [
+    {
+      "title": "Competitor Launches New Product Line",
+      "link": "https://competitor.com/blog/new-product-launch",
+      "displayLink": "competitor.com",
+      "snippet": "We are excited to announce our newest product line, available starting April 1st.",
+      "pagemap": {
+        "cse_image": [{ "src": "https://competitor.com/images/product-hero.jpg" }],
+        "metatags": [{ "og:title": "New Product Launch", "article:published_time": "2024-03-15T12:00:00Z" }]
+      }
+    }
+  ]
+}
+```
+
+<ResponseField name="event" type="string">
+  The event type that triggered this notification. Currently always `new_results`. Future event types may be added; your handler should check this field and gracefully ignore event types it does not recognize.
+</ResponseField>
+
+<ResponseField name="webhookId" type="string">
+  The ID of the webhook registration that generated this notification. Use this to associate the incoming payload with the correct query and configuration in your system, especially if you have registered multiple webhooks.
+</ResponseField>
+
+<ResponseField name="query" type="string">
+  The search query being monitored, exactly as you specified when registering the webhook. Provided for convenience so you can route the payload without looking up the webhook ID.
+</ResponseField>
+
+<ResponseField name="timestamp" type="string">
+  ISO 8601 UTC timestamp indicating when Google generated and dispatched this notification. Format: `YYYY-MM-DDTHH:MM:SSZ`. Use this field to implement idempotency — store processed timestamps and skip payloads you have already handled.
+</ResponseField>
+
+<ResponseField name="results[]" type="array">
+  An array of result objects representing the new or changed results detected for the monitored query. Each object has the same shape as the result items returned by the [Search endpoint](/api/search) — including `title`, `link`, `displayLink`, `snippet`, and `pagemap`. See [Results](/api/results) for the full field reference.
+</ResponseField>
+
+## Verifying Webhook Requests
+
+Before processing any incoming webhook payload, you should verify that the request actually originated from Google and was not tampered with in transit. Google signs every webhook request by computing an HMAC-SHA256 digest of the raw request body using your **webhook secret** and sending the hex-encoded result in the `X-Google-Signature` header.
+
+Your webhook secret is provided when you create the webhook registration (or set via the Cloud Console). The following Node.js example shows how to verify the signature:
+
+```js
+import crypto from "crypto";
+
+/**
+ * Express middleware — verifies the X-Google-Signature header.
+ * Must run before body-parsing so rawBody is available.
+ */
+export function verifyGoogleWebhook(req, res, next) {
+  const signature = req.headers["x-google-signature"];
+
+  if (!signature) {
+    return res.status(401).json({ error: "Missing X-Google-Signature header" });
+  }
+
+  const webhookSecret = process.env.GOOGLE_WEBHOOK_SECRET;
+
+  // Compute expected signature over the raw request body
+  const expectedSignature = crypto
+    .createHmac("sha256", webhookSecret)
+    .update(req.rawBody) // rawBody must be the unparsed Buffer
+    .digest("hex");
+
+  // Use timingSafeEqual to prevent timing attacks
+  const sigBuffer = Buffer.from(signature, "hex");
+  const expectedBuffer = Buffer.from(expectedSignature, "hex");
+
+  if (
+    sigBuffer.length !== expectedBuffer.length ||
+    !crypto.timingSafeEqual(sigBuffer, expectedBuffer)
+  ) {
+    return res.status(403).json({ error: "Invalid signature" });
+  }
+
+  next();
+}
+```
+
+To capture the raw body in Express before JSON parsing, configure your body parser as follows:
+
+```js
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
+```
+
+Always use `crypto.timingSafeEqual` for the comparison — a naive string equality check is vulnerable to timing side-channel attacks.
+
+## Listing & Deleting Webhooks
+
+### List All Registered Webhooks
+
+```
+GET https://www.googleapis.com/customsearch/v1/webhooks?key=YOUR_API_KEY
+```
+
+```bash
+curl "https://www.googleapis.com/customsearch/v1/webhooks?key=YOUR_API_KEY"
+```
+
+Returns an array of all webhook registrations for your project:
+
+```json
+{
+  "webhooks": [
+    {
+      "webhookId": "wh_a3f8c2d1e4b57690",
+      "url": "https://your-server.example.com/webhooks/google-search",
+      "query": "site:competitor.com",
+      "cx": "YOUR_CX",
+      "frequency": "realtime",
+      "createdAt": "2024-03-15T10:42:00Z",
+      "status": "active"
+    }
+  ]
+}
+```
+
+### Delete a Webhook
+
+```
+DELETE https://www.googleapis.com/customsearch/v1/webhooks/{webhookId}?key=YOUR_API_KEY
+```
+
+```bash
+curl -X DELETE \
+  "https://www.googleapis.com/customsearch/v1/webhooks/wh_a3f8c2d1e4b57690?key=YOUR_API_KEY"
+```
+
+A successful deletion returns HTTP `204 No Content` with an empty body. After deletion, Google immediately stops monitoring the associated query and no further notifications are sent to the registered URL.
+
+## Best Practices
+
+Following these guidelines ensures your webhook handler is reliable, efficient, and resilient to delivery edge cases:
+
+- **Respond within 5 seconds.** Google's webhook dispatcher waits up to 5 seconds for your endpoint to return an HTTP `200 OK` response. If your handler exceeds this window, Google marks the delivery as failed and may retry. Immediately acknowledge the request with a `200`, then process the payload asynchronously (for example, by pushing it onto a message queue like SQS, Pub/Sub, or RabbitMQ).
+
+- **Use a queue for processing.** Decoupling receipt from processing via a durable queue protects you from spikes in webhook volume and gives you at-least-once delivery guarantees independent of Google's retry behavior. Workers can process payloads at their own pace without blocking the HTTP response.
+
+- **Implement idempotency.** Google may deliver the same payload more than once — for example, if your endpoint returned a non-200 status during a transient outage. Store the `webhookId` + `timestamp` combination (or a hash of the payload) in a deduplication store (Redis, DynamoDB, Postgres) and skip payloads you have already processed.
+
+- **Return non-200 statuses deliberately.** If you return a `5xx` status, Google will retry the delivery with exponential back-off. This is useful if your server is temporarily unable to accept new work. However, avoid returning errors for permanently invalid payloads — acknowledge them with `200` and discard them internally, otherwise Google may retry them indefinitely.
+
+- **Monitor your endpoint's availability.** If Google cannot reach your webhook URL for an extended period, it will suspend the webhook and set its `status` to `suspended`. Check the webhook list endpoint periodically and re-activate suspended webhooks as needed.

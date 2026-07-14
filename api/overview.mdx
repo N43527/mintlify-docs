@@ -1,0 +1,136 @@
+---
+title: "Google Custom Search API Reference Overview"
+sidebarTitle: "Overview"
+description: "Complete reference for the Google Custom Search REST API: base URL, versioning, request format, response envelope, and rate limits."
+---
+
+The Google Custom Search API lets you embed Google Search results directly into your application. By querying a single REST endpoint, you retrieve ranked web pages, images, and structured metadata for any query — scoped to a specific Custom Search Engine (CSE) or the open web — without operating your own crawler or index.
+
+## Base URL
+
+All requests to the Custom Search API target the following base URL:
+
+```
+https://www.googleapis.com/customsearch/v1
+```
+
+Every request **must** use HTTPS. Plain HTTP requests are rejected with a connection error before they reach Google's servers. There are no alternative or regional base URLs; traffic is routed globally by Google's infrastructure.
+
+## Versioning
+
+The API is currently at **version 1 (v1)**, reflected in the base URL path. Google follows a deprecation policy of at least 12 months' notice before removing or making breaking changes to a major version. To stay informed:
+
+- Subscribe to the [Google Workspace Developer Blog](https://workspace.google.com/blog/) for announcements.
+- Watch for `Deprecation` headers returned in API responses — Google may include these before an official sunset.
+- Review the [Custom Search API release notes](https://developers.google.com/custom-search/docs/release-notes) regularly.
+
+No versioning parameter is required in requests; the version is fixed by the path segment `v1`.
+
+## Request Format
+
+All Custom Search API operations use the **HTTP GET** method. There are no POST, PUT, PATCH, or DELETE operations on the search endpoint itself. Parameters are passed as **URL query string key-value pairs**:
+
+```
+GET https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=YOUR_QUERY
+```
+
+Google's servers return responses as **`application/json`**. You do not need to set an `Accept` header, though doing so is harmless. Character encoding is always UTF-8.
+
+## Authentication
+
+Every request requires your Google API key, passed as the `key` query parameter:
+
+```
+?key=YOUR_API_KEY
+```
+
+See the [Authentication](/api/authentication) page for full details on obtaining a key, restricting it, using the `Authorization` header alternative, and handling auth errors.
+
+## Response Envelope
+
+Every successful response is a JSON object with the following top-level fields:
+
+```json
+{
+  "kind": "customsearch#search",
+  "url": {
+    "type": "application/json",
+    "template": "https://www.googleapis.com/customsearch/v1?q={searchTerms}&..."
+  },
+  "queries": {
+    "request": [{ "title": "Google Custom Search - cats", "totalResults": "1230000000", "searchTerms": "cats", "count": 10, "startIndex": 1 }],
+    "nextPage": [{ "title": "Google Custom Search - cats", "totalResults": "1230000000", "searchTerms": "cats", "count": 10, "startIndex": 11 }]
+  },
+  "searchInformation": {
+    "searchTime": 0.248929,
+    "formattedSearchTime": "0.25",
+    "totalResults": "1230000000",
+    "formattedTotalResults": "1,230,000,000"
+  },
+  "items": [ /* array of result objects */ ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string | Always `customsearch#search`. Identifies the resource type. |
+| `url` | object | URI template describing the structure of search requests. |
+| `queries` | object | Metadata about the current page (`request`) and the next page (`nextPage`) of results. |
+| `searchInformation` | object | Timing and total hit count for the query. |
+| `items[]` | array | The list of search result objects. Up to 10 per page. See [Results](/api/results). |
+
+## Rate Limits & Quotas
+
+| Tier | Daily Queries | Notes |
+|---|---|---|
+| Free | 100 | Resets at midnight Pacific Time |
+| Paid | Up to 10,000 | Billed per 1,000 queries above free tier |
+
+In addition to the daily quota, Google enforces a **per-second rate limit** to protect infrastructure stability. Bursting too many requests within a single second will result in temporary throttling. Use exponential back-off when retrying.
+
+When you exceed either limit, the API returns HTTP **`429 Too Many Requests`** with an error body explaining which quota was hit. You can monitor your current quota usage in the [Google Cloud Console](https://console.cloud.google.com/) under **APIs & Services → Custom Search API → Quotas**.
+
+## Error Format
+
+When a request fails, the API returns an appropriate 4xx or 5xx HTTP status and a JSON body in the following shape:
+
+```json
+{
+  "error": {
+    "code": 403,
+    "message": "The caller does not have permission",
+    "errors": [
+      {
+        "message": "The caller does not have permission",
+        "domain": "youtube.quota",
+        "reason": "forbidden"
+      }
+    ]
+  }
+}
+```
+
+| Field | Description |
+|---|---|
+| `error.code` | HTTP status code mirrored in the body for convenience. |
+| `error.message` | Human-readable summary of the problem. |
+| `error.errors[]` | Array of individual error entries. Each has `message`, `domain`, and `reason` fields to help you identify the exact cause. |
+
+Always check `error.errors[].reason` for the machine-readable error code to drive programmatic retry or fallback logic.
+
+## Explore the API
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="key" href="/api/authentication">
+    Obtain and secure your API key, use the Authorization header, and handle common auth errors.
+  </Card>
+  <Card title="Search" icon="magnifying-glass" href="/api/search">
+    Execute a search query with required and optional parameters. Includes request and response examples.
+  </Card>
+  <Card title="Results" icon="list" href="/api/results">
+    Explore every field in a search result object, including pagemap and structured metadata.
+  </Card>
+  <Card title="Filters" icon="filter" href="/api/filters">
+    Narrow results by date, language, region, file type, safe search, and more.
+  </Card>
+</CardGroup>

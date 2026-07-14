@@ -1,0 +1,125 @@
+---
+title: "Customize Google Search Preferences and Display"
+sidebarTitle: "Preferences"
+description: "Configure Google Search settings including language, region, results per page, safe search, and personalized result options."
+---
+
+Google Search gives you fine-grained control over how results are displayed, what language and region they come from, and how much personalization is applied to your queries. You can adjust these preferences through the Search Settings panel at [google.com/preferences](https://www.google.com/preferences), and — if you're using the Custom Search API — by passing the corresponding parameters directly in your API requests. This page covers every preference available in the UI, how to set your language and appearance options, and how to map those preferences to API parameters for programmatic access.
+
+## Search Settings
+
+To open Search Settings, go to [google.com/preferences](https://www.google.com/preferences) or click **Settings** in the bottom-right corner of any Google Search results page and select **Search settings**.
+
+### Results Per Page
+
+By default, Google displays 10 results per page. You can increase this to show up to 50 results at once, which reduces the number of times you need to click "Next" when browsing through results.
+
+Available options: **10, 20, 30, 40, or 50** results per page.
+
+<Tip>
+Showing more results per page can slightly increase page load time, especially on slower connections. The default of 10 results is optimized for speed.
+</Tip>
+
+### SafeSearch
+
+SafeSearch filters explicit sexual content from your search results and Google Images. It has three modes:
+
+- **Filter** — Actively filters explicit results.
+- **Blur** — Finds explicit images but blurs them before display.
+- **Off** — No explicit content filtering.
+
+If SafeSearch is locked on a device (for example, on a family or school account), a lock icon appears next to the setting and you cannot change it without administrator credentials.
+
+### Region
+
+The Region setting determines which country's search index Google primarily draws results from. This is useful if you want to see results relevant to a specific country even when browsing from another location. Select your preferred region from the dropdown list in Search Settings.
+
+### Search Language
+
+You can restrict results to pages written in one or more specific languages. This is separate from your interface language. Click **Search languages**, then check each language whose results you want to include.
+
+### Personal Results
+
+When Personal Results is enabled, Google incorporates information from your Google account — such as your location, past searches, and Google services activity — to personalize results. Toggle this off to see non-personalized results that are the same regardless of who is signed in.
+
+## Language Preferences
+
+Google distinguishes between two language settings that serve different purposes:
+
+| Setting | Controls | Where to Change |
+|---|---|---|
+| **Interface language** | The language of Google's UI chrome (buttons, menus, labels) | [google.com/preferences](https://www.google.com/preferences) under "Google display language", or [myaccount.google.com](https://myaccount.google.com) under **Data & privacy > Language** |
+| **Results language** | The language of web pages returned in search results | [google.com/preferences](https://www.google.com/preferences) under "Search languages" |
+
+You can set these independently. For example, you might keep the Google interface in English while restricting search results to pages written in French and Spanish.
+
+To change your account-wide interface language (which applies across Gmail, Drive, and other Google products, not just Search), go to [myaccount.google.com/language](https://myaccount.google.com/language) and choose your preferred language from the dropdown.
+
+## Appearance
+
+### Dark Mode
+
+Google Search supports a dark color scheme that reduces eye strain in low-light environments. To enable it:
+
+1. Open [google.com/preferences](https://www.google.com/preferences) and scroll to the **Appearance** section.
+2. Choose **Dark theme** to always use dark mode, **Light theme** to always use light, or **Device default** to follow your operating system's light/dark setting.
+3. Click **Save**.
+
+Dark mode applies to the Google Search results page. For dark mode across other Google services (Gmail, Drive, Calendar, etc.), each product has its own theme setting — typically found in that product's Settings menu under **Theme** or **Appearance**.
+
+<Note>
+The **Device default** option requires your browser or OS to support the `prefers-color-scheme` media query. Most modern browsers (Chrome 76+, Firefox 67+, Safari 12.1+) support this feature.
+</Note>
+
+## Notifications
+
+### Browser Notifications
+
+Google Search can send browser push notifications for certain features. To manage these permissions:
+
+1. Click the lock or info icon in your browser's address bar.
+2. Find **Notifications** in the site permissions panel.
+3. Set to **Allow**, **Block**, or **Ask** as preferred.
+
+You can also manage notification permissions globally in your browser's settings under **Privacy and Security > Site Settings > Notifications**.
+
+### Google Alerts
+
+Google Alerts lets you receive email notifications whenever Google finds new results matching a query you care about — useful for monitoring your name, a brand, a competitor, or a news topic.
+
+Set up and manage your alerts at [google.com/alerts](https://www.google.com/alerts). For full details on configuring alert frequency, sources, and delivery, see the [Notifications guide](/guides/notifications).
+
+## API Preference Parameters
+
+Preferences you configure in the Google Search UI do **not** automatically carry over to requests you make through the Custom Search API. You must explicitly include the corresponding parameters in each API request.
+
+<Tip>
+Even if you have SafeSearch set to "Filter" in your browser, API requests will use the API's default setting (`safe=active` for Custom Search) unless you pass the `safe` parameter explicitly. Always set your preferences per request to ensure consistent results.
+</Tip>
+
+The table below maps each UI preference to its API equivalent:
+
+| API Parameter | UI Equivalent | Description | Example Values |
+|---|---|---|---|
+| `safe` | SafeSearch | Controls filtering of explicit content in results | `active` (filter), `off` (no filter) |
+| `lr` | Search Language | Restricts results to pages written in a specific language | `lang_en` (English), `lang_fr` (French), `lang_de` (German) |
+| `gl` | Region | Biases results toward a specific country | `us` (United States), `gb` (United Kingdom), `de` (Germany) |
+| `hl` | Interface Language | Sets the language of the API response metadata and UI snippets | `en` (English), `es` (Spanish), `ja` (Japanese) |
+| `num` | Results Per Page | Number of results to return per request (max 10 for Custom Search API) | `5`, `10` |
+
+**Example API request using preference parameters:**
+
+```bash
+curl "https://www.googleapis.com/customsearch/v1" \
+  --get \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=climate change" \
+  --data-urlencode "safe=active" \
+  --data-urlencode "lr=lang_en" \
+  --data-urlencode "gl=us" \
+  --data-urlencode "hl=en" \
+  --data-urlencode "num=10"
+```
+
+**Language codes for `lr`** follow the format `lang_` followed by the ISO 639-1 two-letter language code. **Country codes for `gl`** are ISO 3166-1 alpha-2 codes (lowercase). **Language codes for `hl`** are also ISO 639-1 codes but without the `lang_` prefix.

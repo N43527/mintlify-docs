@@ -1,0 +1,277 @@
+---
+title: "Run Your First Google Search with the API"
+sidebarTitle: "Basic Search"
+description: "A step-by-step guide to sending a basic Google Custom Search query, reading the response, and displaying results in your application."
+---
+
+Whether you're building a search-powered web app, automating research workflows, or embedding web results into your product, the Google Custom Search JSON API gives you programmatic access to Google Search results. This guide walks you through everything you need to send your first query, understand the response structure, and display results — from zero to working code in minutes.
+
+## Prerequisites
+
+Before you begin, make sure you have the following ready:
+
+- **API Key** — Create one in the [Google Cloud Console](https://console.cloud.google.com/). Enable the "Custom Search API" for your project, then generate a key under **APIs & Services → Credentials**.
+- **Custom Search Engine ID (`cx`)** — Create a Custom Search Engine at [programmablesearchengine.google.com](https://programmablesearchengine.google.com/). After setup, copy the **Search engine ID** from the Overview page.
+- **Runtime** — Node.js 18+ (native `fetch` support) or Python 3.9+ with the `requests` library (`pip install requests`).
+
+---
+
+## Steps
+
+<Steps>
+  <Step title="Build the request URL">
+    All Custom Search API requests are GET requests to the following base URL:
+
+    ```
+    https://www.googleapis.com/customsearch/v1
+    ```
+
+    Every request requires three query parameters:
+
+    | Parameter | Description |
+    |-----------|-------------|
+    | `key` | Your Google API key |
+    | `cx` | Your Custom Search Engine ID |
+    | `q` | The search query string |
+
+    A fully assembled URL looks like this:
+
+    ```
+    https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=google+search+api
+    ```
+
+    You can append optional parameters (language filters, pagination, etc.) as additional query string parameters. You'll learn about those in the [Advanced Search guide](/guides/advanced-search).
+  </Step>
+
+  <Step title="Send the request">
+    Use your preferred language to issue a GET request to the assembled URL. Replace `YOUR_API_KEY` and `YOUR_CX` with your actual credentials.
+
+    <CodeGroup>
+      ```js Node.js
+      const API_KEY = "YOUR_API_KEY";
+      const CX = "YOUR_CX";
+      const query = "Google Search API";
+
+      const url = new URL("https://www.googleapis.com/customsearch/v1");
+      url.searchParams.set("key", API_KEY);
+      url.searchParams.set("cx", CX);
+      url.searchParams.set("q", query);
+
+      const response = await fetch(url.toString());
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status} ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log(data);
+      ```
+
+      ```python Python
+      import requests
+
+      API_KEY = "YOUR_API_KEY"
+      CX = "YOUR_CX"
+      query = "Google Search API"
+
+      params = {
+          "key": API_KEY,
+          "cx": CX,
+          "q": query,
+      }
+
+      response = requests.get(
+          "https://www.googleapis.com/customsearch/v1",
+          params=params
+      )
+      response.raise_for_status()
+
+      data = response.json()
+      print(data)
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Parse the response">
+    A successful response is a JSON object. The search results live in the `items` array. Each element in `items` represents one search result and contains the following key fields:
+
+    | Field | Type | Description |
+    |-------|------|-------------|
+    | `title` | string | The page title as it appears in Google Search |
+    | `link` | string | The canonical URL of the result |
+    | `snippet` | string | A short excerpt from the page content |
+    | `displayLink` | string | A human-readable version of the domain |
+    | `pagemap` | object | Structured metadata (images, metatags, etc.) |
+
+    Here's how to extract the three most commonly used fields:
+
+    <CodeGroup>
+      ```js Node.js
+      const items = data.items ?? [];
+
+      const results = items.map((item) => ({
+        title: item.title,
+        link: item.link,
+        snippet: item.snippet,
+      }));
+
+      console.log(results);
+      ```
+
+      ```python Python
+      items = data.get("items", [])
+
+      results = [
+          {
+              "title": item["title"],
+              "link": item["link"],
+              "snippet": item.get("snippet", ""),
+          }
+          for item in items
+      ]
+
+      print(results)
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Display the results">
+    Loop over the parsed results and print each one. In a real application you'd render these into your UI, but for now a simple console output confirms everything is working end to end.
+
+    <CodeGroup>
+      ```js Node.js
+      results.forEach((result, index) => {
+        console.log(`\n[${index + 1}] ${result.title}`);
+        console.log(`    ${result.link}`);
+        console.log(`    ${result.snippet}`);
+      });
+      ```
+
+      ```python Python
+      for i, result in enumerate(results, start=1):
+          print(f"\n[{i}] {result['title']}")
+          print(f"    {result['link']}")
+          print(f"    {result['snippet']}")
+      ```
+    </CodeGroup>
+  </Step>
+</Steps>
+
+---
+
+## Full Working Example
+
+The examples below are complete, runnable scripts. Pass your search query as a command-line argument and the script prints formatted results to the console.
+
+<CodeGroup>
+  ```js Node.js
+  // search.mjs — Run with: node search.mjs "your search query"
+  const API_KEY = process.env.GOOGLE_API_KEY;
+  const CX = process.env.GOOGLE_CX;
+
+  async function search(query) {
+    if (!API_KEY || !CX) {
+      throw new Error(
+        "Set the GOOGLE_API_KEY and GOOGLE_CX environment variables before running."
+      );
+    }
+
+    const url = new URL("https://www.googleapis.com/customsearch/v1");
+    url.searchParams.set("key", API_KEY);
+    url.searchParams.set("cx", CX);
+    url.searchParams.set("q", query);
+
+    const response = await fetch(url.toString());
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(
+        `API error ${response.status}: ${err?.error?.message ?? response.statusText}`
+      );
+    }
+
+    const data = await response.json();
+    const items = data.items ?? [];
+
+    if (items.length === 0) {
+      console.log("No results found for:", query);
+      return;
+    }
+
+    console.log(`\nTop ${items.length} results for "${query}":\n`);
+    items.forEach((item, index) => {
+      console.log(`[${index + 1}] ${item.title}`);
+      console.log(`    URL:     ${item.link}`);
+      console.log(`    Snippet: ${item.snippet ?? "No snippet available."}`);
+      console.log();
+    });
+  }
+
+  const query = process.argv.slice(2).join(" ");
+  if (!query) {
+    console.error("Usage: node search.mjs <query>");
+    process.exit(1);
+  }
+
+  search(query).catch((err) => {
+    console.error("Search failed:", err.message);
+    process.exit(1);
+  });
+  ```
+
+  ```python Python
+  # search.py — Run with: python search.py "your search query"
+  import os
+  import sys
+  import requests
+
+  API_KEY = os.environ.get("GOOGLE_API_KEY")
+  CX = os.environ.get("GOOGLE_CX")
+
+
+  def search(query: str) -> None:
+      if not API_KEY or not CX:
+          raise EnvironmentError(
+              "Set the GOOGLE_API_KEY and GOOGLE_CX environment variables before running."
+          )
+
+      params = {"key": API_KEY, "cx": CX, "q": query}
+
+      response = requests.get(
+          "https://www.googleapis.com/customsearch/v1", params=params
+      )
+
+      try:
+          response.raise_for_status()
+      except requests.HTTPError as e:
+          error_detail = response.json().get("error", {}).get("message", str(e))
+          raise SystemExit(f"API error: {error_detail}") from e
+
+      data = response.json()
+      items = data.get("items", [])
+
+      if not items:
+          print(f"No results found for: {query}")
+          return
+
+      print(f'\nTop {len(items)} results for "{query}":\n')
+      for i, item in enumerate(items, start=1):
+          snippet = item.get("snippet", "No snippet available.")
+          print(f"[{i}] {item['title']}")
+          print(f"    URL:     {item['link']}")
+          print(f"    Snippet: {snippet}")
+          print()
+
+
+  if __name__ == "__main__":
+      if len(sys.argv) < 2:
+          print("Usage: python search.py <query>", file=sys.stderr)
+          sys.exit(1)
+
+      search(" ".join(sys.argv[1:]))
+  ```
+</CodeGroup>
+
+<Tip>
+  Always check whether `data.items` (Node.js) or `data.get("items")` (Python) exists before iterating. The API omits the `items` field entirely when a query returns no results — it does **not** return an empty array. Treating a missing `items` as an empty list prevents unexpected runtime errors and gives your users a clean "no results" message instead of a crash.
+</Tip>

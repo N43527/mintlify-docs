@@ -1,0 +1,195 @@
+---
+title: "Authenticate Google API Requests with API Keys and OAuth"
+sidebarTitle: "Authentication"
+description: "Learn how to get a Google API key, use it in every request, and handle OAuth 2.0 for accessing user-specific Google services."
+---
+
+Google's APIs support two authentication methods tailored to different use cases. **API keys** are the simplest option — they identify your application and grant access to public data such as Custom Search results. **OAuth 2.0** is required whenever your application needs to act on behalf of a user, for example reading someone's Gmail inbox, listing files in their Drive, or writing events to their Calendar. This page covers both methods, how to pass credentials correctly in every request, and how to handle the most common authentication errors.
+
+<Tabs>
+
+  <Tab title="API Keys">
+
+    ## API Keys
+
+    API keys are long-lived tokens that identify your project. They are the right choice for server-side calls to public Google APIs where no user identity is needed.
+
+    ### Create an API Key
+
+    1. Open the [Google Cloud Console Credentials page](https://console.cloud.google.com/apis/credentials).
+    2. Select (or create) the project you want to use.
+    3. Click **+ Create Credentials** → **API Key**.
+    4. Copy the generated key and store it in a secure location such as an environment variable or a secrets manager. **Do not hard-code it in source files.**
+
+    ---
+
+    ### Pass the Key in a Request
+
+    There are two ways to include your API key in every request.
+
+    #### Option 1 — Query Parameter
+
+    Append `?key=YOUR_API_KEY` to the request URL. This is the most common approach for REST calls.
+
+    <ParamField query="key" type="string" required>
+      Your Google API key. Passed as a URL query parameter to authenticate requests to public Google APIs. Example: `?key=AIzaSyD...`
+    </ParamField>
+
+    ```bash curl (query parameter)
+    curl "https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=climate+change"
+    ```
+
+    #### Option 2 — Authorization Header
+
+    Pass the key as a Bearer token in the `Authorization` header. This keeps the key out of server logs that record URLs.
+
+    ```bash curl (Authorization header)
+    curl "https://www.googleapis.com/customsearch/v1?cx=YOUR_CX&q=climate+change" \
+      -H "Authorization: Bearer YOUR_API_KEY"
+    ```
+
+    Both methods are equally valid; choose whichever fits your infrastructure's security posture.
+
+    ---
+
+    <Warning>
+      Never expose your API key in client-side JavaScript, mobile app binaries, or public version control repositories. Anyone who obtains your key can make requests that count against your quota and incur charges on your account.
+
+      Always **restrict your key** in the Cloud Console:
+      - Under **API restrictions**, limit the key to only the APIs it needs (e.g., Custom Search API).
+      - Under **Application restrictions**, lock the key to specific IP addresses (for server apps) or HTTP referrers (for web apps).
+    </Warning>
+
+  </Tab>
+
+  <Tab title="OAuth 2.0">
+
+    ## OAuth 2.0
+
+    Use OAuth 2.0 when your application needs to access data owned by a specific Google user — such as their Gmail messages, Google Drive files, or Google Calendar events. OAuth 2.0 issues short-lived **access tokens** and long-lived **refresh tokens** so users grant permission once and your app can act on their behalf going forward.
+
+    ### When to Use OAuth 2.0
+
+    | Scenario | Auth method |
+    |---|---|
+    | Public search results (Custom Search) | API Key |
+    | Reading or sending a user's Gmail | OAuth 2.0 |
+    | Listing a user's Drive files | OAuth 2.0 |
+    | Creating Calendar events for a user | OAuth 2.0 |
+    | Any endpoint that returns a 401 asking for user consent | OAuth 2.0 |
+
+    ---
+
+    ### Authorization Code Flow
+
+    The **Authorization Code** flow is the standard OAuth 2.0 pattern for server-side applications. At a high level it works like this:
+
+    1. Your app redirects the user to Google's authorization server with the requested **scopes**.
+    2. The user reviews the permission request and clicks **Allow**.
+    3. Google redirects back to your app with a short-lived **authorization code**.
+    4. Your server exchanges that code for an **access token** (valid ~1 hour) and a **refresh token** (long-lived).
+    5. Your server uses the access token in API requests.
+
+    ---
+
+    ### Step-by-Step Setup
+
+    **1. Create OAuth 2.0 Credentials**
+
+    1. Go to [console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials).
+    2. Click **+ Create Credentials** → **OAuth client ID**.
+    3. Choose **Web application** (or the platform that matches your app).
+    4. Add your redirect URI (e.g., `https://yourapp.com/oauth/callback`) under **Authorized redirect URIs**.
+    5. Click **Create** and copy your **Client ID** and **Client Secret**.
+
+    **2. Request an Authorization Code**
+
+    Redirect the user to the following URL (substituting your values):
+
+    ```bash
+    https://accounts.google.com/o/oauth2/v2/auth
+      ?client_id=YOUR_CLIENT_ID
+      &redirect_uri=https://yourapp.com/oauth/callback
+      &response_type=code
+      &scope=https://www.googleapis.com/auth/gmail.readonly
+      &access_type=offline
+      &prompt=consent
+    ```
+
+    The `access_type=offline` parameter is required to receive a refresh token.
+
+    **3. Exchange the Code for Tokens**
+
+    When Google redirects back to your app with `?code=AUTH_CODE`, exchange it for tokens:
+
+    ```bash curl
+    curl -X POST "https://oauth2.googleapis.com/token" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      -d "code=AUTH_CODE" \
+      -d "client_id=YOUR_CLIENT_ID" \
+      -d "client_secret=YOUR_CLIENT_SECRET" \
+      -d "redirect_uri=https://yourapp.com/oauth/callback" \
+      -d "grant_type=authorization_code"
+    ```
+
+    Google responds with:
+
+    ```json
+    {
+      "access_token": "ya29.A0ARrdaM...",
+      "expires_in": 3599,
+      "refresh_token": "1//0gLd...",
+      "scope": "https://www.googleapis.com/auth/gmail.readonly",
+      "token_type": "Bearer"
+    }
+    ```
+
+    Store the `refresh_token` securely — you'll need it to obtain new access tokens after the current one expires.
+
+    **4. Make an Authenticated Request**
+
+    Pass the access token as a Bearer token in the `Authorization` header:
+
+    ```bash curl
+    curl "https://gmail.googleapis.com/gmail/v1/users/me/messages" \
+      -H "Authorization: Bearer ya29.A0ARrdaM..."
+    ```
+
+    ---
+
+    ### Refreshing an Access Token
+
+    Access tokens expire after one hour. Use your stored refresh token to get a new one without prompting the user again:
+
+    ```bash curl
+    curl -X POST "https://oauth2.googleapis.com/token" \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      -d "client_id=YOUR_CLIENT_ID" \
+      -d "client_secret=YOUR_CLIENT_SECRET" \
+      -d "refresh_token=YOUR_REFRESH_TOKEN" \
+      -d "grant_type=refresh_token"
+    ```
+
+    Google returns a fresh `access_token` (and sometimes a new `refresh_token`). Update your stored credentials accordingly.
+
+  </Tab>
+
+</Tabs>
+
+---
+
+## Authentication Errors
+
+When something goes wrong with your credentials, Google returns a standard HTTP error code. The table below covers the most common ones and how to resolve each.
+
+| HTTP Status | Error | Cause | How to Fix |
+|---|---|---|---|
+| `401 Unauthorized` | `Invalid Credentials` | The API key or access token is missing, malformed, or has been deleted. | Double-check that your key or token is included in every request and that it hasn't been revoked in the Cloud Console. |
+| `403 Forbidden` | `Access Not Configured` or `insufficientPermissions` | The key is valid but the API it's trying to reach hasn't been enabled for your project, or the OAuth token lacks the required scope. | Enable the API in **APIs & Services > Library**, or re-authorize the user with the correct OAuth scope. |
+| `429 Too Many Requests` | `Quota Exceeded` or `rateLimitExceeded` | Your project has exceeded its daily query limit or per-second rate limit. | Check your quota usage in **APIs & Services > Quotas**. Request a quota increase if needed, or implement exponential backoff and retry logic in your application. |
+
+---
+
+<Tip>
+  Ready to explore all available endpoints, request parameters, and response schemas? Head to the [API Overview](/api/overview) for the complete reference documentation.
+</Tip>

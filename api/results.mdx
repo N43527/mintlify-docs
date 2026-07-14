@@ -1,0 +1,136 @@
+---
+title: "Search Result Object Fields and Structure"
+sidebarTitle: "Results"
+description: "Reference for every field in a Google Custom Search result object, including title, link, snippet, pagemap, and rich metadata."
+---
+
+Each element in the `items[]` array of a Custom Search response represents a single search result — a web page or image that Google determined is relevant to your query. Understanding the structure of this object lets you render richer UI components, extract structured data for downstream processing, and display thumbnails, Open Graph metadata, and formatted URLs alongside your search results.
+
+## Top-Level Result Fields
+
+<ResponseField name="title" type="string">
+  The plain-text title of the result page, typically derived from the HTML `<title>` element. Special characters are HTML-decoded so you can render this string directly in your UI without further parsing.
+</ResponseField>
+
+<ResponseField name="htmlTitle" type="string">
+  The page title with matched query terms wrapped in `<b>` tags for emphasis. Use this field instead of `title` when you want to highlight the user's search terms in your results UI, similar to how Google.com displays them.
+</ResponseField>
+
+<ResponseField name="link" type="string">
+  The fully qualified canonical URL of the result page (e.g., `https://www.example.com/article/123`). This is the destination users navigate to when they click a result. Always treat this as untrusted input and validate it before rendering as a hyperlink or following programmatically.
+</ResponseField>
+
+<ResponseField name="displayLink" type="string">
+  A shortened, human-readable version of the URL, typically just the domain and top-level path (e.g., `www.example.com`). Google displays this value in green text below the title on search result pages. Use it to give users a quick visual sense of the result source without showing the full URL.
+</ResponseField>
+
+<ResponseField name="snippet" type="string">
+  A plain-text excerpt from the page body, chosen by Google to be most relevant to the query. Usually 150–160 characters long. If the page has a meta description, Google may use that instead. This field never contains HTML markup — use `htmlSnippet` if you want bolded query terms.
+</ResponseField>
+
+<ResponseField name="htmlSnippet" type="string">
+  The same excerpt as `snippet` but with matched query terms wrapped in `<b>` tags. Also contains `<br>` tags for line breaks where Google splits the excerpt. Render this as HTML (after sanitizing) to give users visual highlighting of their search terms within the excerpt.
+</ResponseField>
+
+<ResponseField name="cacheId" type="string">
+  An opaque identifier for the Google Cache version of this page. You can construct a link to Google's cached copy using `https://webcache.googleusercontent.com/search?q=cache:CACHE_ID`. Note that not all results have a cached version — this field may be absent.
+</ResponseField>
+
+<ResponseField name="formattedUrl" type="string">
+  The URL as it would appear in Google's search results — plain text, with extraneous tracking parameters removed and breadcrumb-style spacing applied. Distinct from `displayLink` in that it may include path segments. Use this when you want the visually cleaner URL format Google uses.
+</ResponseField>
+
+<ResponseField name="pagemap" type="object">
+  A structured collection of metadata extracted from the page's HTML, including Open Graph tags, Twitter cards, schema.org microdata, and Google-specific image annotations. See the [pagemap section](#the-pagemap-object) below for nested field details. This field is absent if Google did not extract any structured data from the page.
+</ResponseField>
+
+## The `pagemap` Object
+
+The `pagemap` object contains arrays of structured data objects keyed by type. Each type maps to an array because a page can contain multiple instances of the same structured data (for example, multiple images). Below are the most commonly used fields:
+
+<Expandable title="pagemap nested fields">
+
+<ResponseField name="pagemap.cse_image[].src" type="string">
+  The URL of the primary image Google extracted from the page. Google selects this image using its own heuristics — it may be the Open Graph image, a large inline `<img>` tag, or another prominent image on the page. Use this to render a thumbnail alongside the result.
+</ResponseField>
+
+<ResponseField name="pagemap.cse_thumbnail[].src" type="string">
+  The URL of a smaller, thumbnail-sized image extracted from the page. Similar to `cse_image` but typically smaller in dimensions. Check this field first if you need a compact display; fall back to `cse_image` if it is absent.
+</ResponseField>
+
+<ResponseField name="pagemap.cse_thumbnail[].width" type="string">
+  Width of the thumbnail image in pixels, returned as a string (e.g., `"150"`). Use this along with `height` to render the image at the correct aspect ratio without layout shift.
+</ResponseField>
+
+<ResponseField name="pagemap.cse_thumbnail[].height" type="string">
+  Height of the thumbnail image in pixels, returned as a string (e.g., `"112"`).
+</ResponseField>
+
+<ResponseField name="pagemap.metatags[].og:title" type="string">
+  The Open Graph title declared in the page's `<meta property="og:title">` tag. Often more descriptive or marketing-oriented than the HTML `<title>`. Present only if the page declares an Open Graph title.
+</ResponseField>
+
+<ResponseField name="pagemap.metatags[].og:description" type="string">
+  The Open Graph description from `<meta property="og:description">`. Typically a one-to-two sentence summary written by the page author for social sharing. May be more accurate than the auto-generated `snippet`.
+</ResponseField>
+
+<ResponseField name="pagemap.metatags[].og:image" type="string">
+  The Open Graph image URL from `<meta property="og:image">`. This is the image the page author specifically designated for social previews. When available, this is usually a higher-quality choice than `cse_image`.
+</ResponseField>
+
+<ResponseField name="pagemap.metatags[].twitter:card" type="string">
+  The Twitter Card type declared on the page (e.g., `summary`, `summary_large_image`). Useful if you are building a preview card component that mirrors Twitter's display logic.
+</ResponseField>
+
+<ResponseField name="pagemap.metatags[].article:published_time" type="string">
+  ISO 8601 publication timestamp declared via `<meta property="article:published_time">`. Present on news articles and blog posts that use Open Graph article metadata. Useful for displaying a "published on" date next to the result.
+</ResponseField>
+
+</Expandable>
+
+## Full Response Example
+
+The following is a complete single result item as returned in the `items[]` array:
+
+```json
+{
+  "kind": "customsearch#result",
+  "title": "PyTorch: An Open Source Machine Learning Framework",
+  "htmlTitle": "PyTorch: An <b>Open Source Machine Learning</b> Framework",
+  "link": "https://pytorch.org/",
+  "displayLink": "pytorch.org",
+  "snippet": "An open source machine learning framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
+  "htmlSnippet": "An <b>open source machine learning</b> framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
+  "cacheId": "gQ3pMk8F2XsJ",
+  "formattedUrl": "https://pytorch.org/",
+  "pagemap": {
+    "cse_image": [
+      {
+        "src": "https://pytorch.org/assets/images/pytorch-logo.png"
+      }
+    ],
+    "cse_thumbnail": [
+      {
+        "src": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ...",
+        "width": "150",
+        "height": "84"
+      }
+    ],
+    "metatags": [
+      {
+        "og:title": "PyTorch",
+        "og:description": "An open source machine learning framework that accelerates the path from research prototyping to production deployment.",
+        "og:image": "https://pytorch.org/assets/images/pytorch-logo-dark.png",
+        "og:type": "website",
+        "og:url": "https://pytorch.org/",
+        "twitter:card": "summary_large_image",
+        "viewport": "width=device-width, initial-scale=1"
+      }
+    ]
+  }
+}
+```
+
+<Tip>
+  Use `pagemap.cse_image[0].src` (or `pagemap.cse_thumbnail[0].src` for a smaller version) to display a visual thumbnail alongside each result. This significantly improves the scannability of your search results UI. Always include a fallback placeholder image for results where `pagemap` or `cse_image` is absent — not every page provides extractable images.
+</Tip>

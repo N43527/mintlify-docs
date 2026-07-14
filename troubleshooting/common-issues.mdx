@@ -1,0 +1,268 @@
+---
+title: "Troubleshoot Common Google Search API Problems"
+sidebarTitle: "Common Issues"
+description: "Diagnose and fix the most common errors with Google Search API requests, including authentication failures, quota limits, and empty results."
+---
+
+When something goes wrong with a Google Custom Search API integration, the root cause usually falls into one of a handful of categories: authentication problems, quota exhaustion, misconfigured search engine settings, or network-level issues. This page gives you a structured reference for diagnosing each class of problem — starting with the HTTP error code table, then diving into the most common failure scenarios with concrete fixes and code examples.
+
+## Error Code Reference
+
+When the API returns a non-2xx HTTP status code, the response body will contain a JSON object with an `error` field. Always inspect `error.code`, `error.message`, and `error.errors[0].reason` together — the reason code is often more actionable than the HTTP status alone.
+
+| HTTP Status | Error Code / Reason | Common Cause | How to Fix |
+|---|---|---|---|
+| `400 Bad Request` | `invalidQuery` / `badRequest` | A required parameter is missing or malformed (e.g., missing `q`, invalid `num` value, unsupported `dateRestrict` syntax) | Check the request against the [API reference](https://developers.google.com/custom-search/v1/reference/rest/v1/cse/list); validate all parameter values |
+| `401 Unauthorized` | `authError` | API key is missing from the request | Add `key=YOUR_API_KEY` as a query parameter or via the `Authorization` header |
+| `403 Forbidden` | `accessNotConfigured` | The Custom Search API is not enabled for the Cloud project | Enable it at [console.cloud.google.com/apis/library](https://console.cloud.google.com/apis/library) |
+| `403 Forbidden` | `dailyLimitExceeded` | You've used your full daily quota (100 free or paid cap) | Enable billing in the Cloud Console; wait for quota to reset at midnight PT |
+| `403 Forbidden` | `keyInvalid` / `ipRefererBlocked` | API key restrictions block the request origin | Update key restrictions in the Cloud Console to match the request's IP or referrer |
+| `404 Not Found` | `notFound` | The request URL path is incorrect | Verify the endpoint is `https://www.googleapis.com/customsearch/v1` |
+| `429 Too Many Requests` | `rateLimitExceeded` | Requests are being sent faster than the per-second rate limit allows | Implement exponential backoff; space out requests |
+| `500 Internal Server Error` | `internalError` | Transient server-side failure at Google | Retry with backoff; check [status.cloud.google.com](https://status.cloud.google.com) for outages |
+
+## "No Results Returned" (items is undefined)
+
+When a successful `200 OK` response comes back but the response body has no `items` array, the API found zero results for your query. This is different from an error — it means the search executed correctly but returned nothing. Common causes and fixes:
+
+**Query is too specific or uses unusual syntax**
+
+Very long queries, highly technical jargon, or unusual symbol combinations can produce zero results. Try simplifying the query — remove quotes, reduce the number of terms, or break a compound query into simpler parts.
+
+```json
+// Too specific — may return nothing
+{ "q": "\"exact phrase with eight very specific words that rarely appear together\"" }
+
+// More likely to return results
+{ "q": "specific phrase key terms" }
+```
+
+**SafeSearch is too aggressive**
+
+If `safe=active` is set and your query touches topics that SafeSearch aggressively filters (health topics, certain news stories), results may be suppressed. Try setting `safe=off` temporarily to confirm this is the cause, then adjust your query or reconsider the SafeSearch setting for your use case.
+
+**Custom Search Engine is scoped too narrowly**
+
+If your `cx` is configured to search only specific sites, those sites may not have indexed content matching your query. Check your CSE configuration at [programmablesearch.google.com](https://programmablesearch.google.com):
+
+1. Open your engine's Control Panel.
+2. Under **Sites to search**, verify the listed sites actually contain content relevant to your queries.
+3. Consider switching to **Search the entire web** with site promotions/demotions if you need broader coverage.
+
+**`start` value is beyond the available result window**
+
+The Custom Search API returns a maximum of 100 results (10 pages × 10 results). If you set `start=101` or higher, the response will have no `items`. Ensure your pagination logic stays within `start` values of 1–91 (retrieving results 1–10 through 91–100).
+
+## API Key Rejected Despite Being Valid
+
+If you're certain your API key is correctly formatted and active, but requests still fail with a `403` or `401`, work through this checklist:
+
+**1. Verify the Custom Search API is enabled**
+
+A key can be valid for other APIs but still fail on Custom Search if the API isn't enabled for your project. Go to **APIs & Services > Enabled APIs & services** in the Cloud Console and confirm "Custom Search API" appears in the list. If it doesn't, click **Enable APIs and services**, search for it, and enable it.
+
+**2. Check key restrictions**
+
+Open the key's detail page in the Cloud Console:
+
+- If **Application restrictions** is set to **HTTP referrers**, make sure the domain making the request matches one of the listed referrer patterns. A mismatch causes a `ipRefererBlocked` error.
+- If **Application restrictions** is set to **IP addresses**, verify that the outbound IP of your server matches an allowed entry.
+- If **API restrictions** is set to specific APIs, confirm Custom Search API is in the allowed list.
+
+**3. Confirm you're passing the key correctly**
+
+The key should be passed as a URL query parameter named `key`. Do not prefix it with `Bearer` — that format is for OAuth tokens, not API keys.
+
+```bash
+# Correct
+curl "https://www.googleapis.com/customsearch/v1?key=AIzaSy...&cx=YOUR_CX&q=test"
+
+# Incorrect — API key is not an OAuth token
+curl -H "Authorization: Bearer AIzaSy..." "https://www.googleapis.com/customsearch/v1?cx=YOUR_CX&q=test"
+```
+
+**4. Check the project associated with the key**
+
+If you have multiple Cloud projects, make sure the key you're using belongs to a project where Custom Search API is enabled and billing is configured (if you're over the free tier).
+
+## Pagination Returning Duplicate Results
+
+A common mistake when paginating through Custom Search API results is incrementing the `start` parameter by 1 instead of by 10. This causes nearly every page to overlap with the previous one.
+
+The `start` parameter is a **1-based result offset**, not a page number:
+
+| Page | Correct `start` value | Incorrect `start` value (off-by-one) |
+|---|---|---|
+| 1 | `1` | `1` |
+| 2 | `11` | `2` |
+| 3 | `21` | `3` |
+| 10 | `91` | `10` |
+
+Always increment `start` by 10 to move to the next non-overlapping page:
+
+```js
+// Correct pagination
+for (let page = 0; page < 10; page++) {
+  const start = page * 10 + 1; // 1, 11, 21, 31, ...
+  const response = await fetch(
+    `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${cx}&q=${query}&start=${start}`
+  );
+  const data = await response.json();
+  if (!data.items) break; // No more results
+  // process data.items ...
+}
+```
+
+Also check `data.searchInformation.totalResults` to avoid requesting pages beyond the actual result count.
+
+## Rate Limit Errors
+
+The Custom Search API enforces a per-second request rate in addition to the daily quota. If you fire many requests in rapid succession, you'll receive `429 Too Many Requests` responses. The correct handling strategy is **exponential backoff with jitter**: wait progressively longer between retries, plus a small random delay to avoid synchronized retry storms.
+
+<CodeGroup>
+```js Node.js
+async function searchWithRetry(query, apiKey, cx, maxRetries = 5) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const url = new URL("https://www.googleapis.com/customsearch/v1");
+      url.searchParams.set("key", apiKey);
+      url.searchParams.set("cx", cx);
+      url.searchParams.set("q", query);
+
+      const response = await fetch(url.toString());
+
+      if (response.status === 429 || response.status === 500) {
+        if (attempt === maxRetries) throw new Error(`Failed after ${maxRetries} retries`);
+        // Exponential backoff: 1s, 2s, 4s, 8s, 16s — plus up to 1s of jitter
+        const backoffMs = Math.pow(2, attempt) * 1000 + Math.random() * 1000;
+        console.warn(`Rate limited or server error. Retrying in ${Math.round(backoffMs)}ms...`);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        continue;
+      }
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(`API error ${response.status}: ${error.error.message}`);
+      }
+
+      return await response.json();
+    } catch (err) {
+      if (attempt === maxRetries) throw err;
+    }
+  }
+}
+
+// Usage
+const results = await searchWithRetry("climate change solutions", process.env.GOOGLE_API_KEY, process.env.SEARCH_ENGINE_ID);
+console.log(results.items);
+```
+
+```python Python
+import time
+import random
+import requests
+
+def search_with_retry(query, api_key, cx, max_retries=5):
+    base_url = "https://www.googleapis.com/customsearch/v1"
+    params = {"key": api_key, "cx": cx, "q": query}
+
+    for attempt in range(max_retries + 1):
+        response = requests.get(base_url, params=params)
+
+        if response.status_code in (429, 500):
+            if attempt == max_retries:
+                response.raise_for_status()
+            # Exponential backoff: 1s, 2s, 4s, 8s, 16s — plus up to 1s of jitter
+            backoff = (2 ** attempt) + random.random()
+            print(f"Rate limited or server error. Retrying in {backoff:.1f}s...")
+            time.sleep(backoff)
+            continue
+
+        response.raise_for_status()
+        return response.json()
+
+# Usage
+import os
+results = search_with_retry(
+    "climate change solutions",
+    os.environ["GOOGLE_API_KEY"],
+    os.environ["SEARCH_ENGINE_ID"]
+)
+for item in results.get("items", []):
+    print(item["title"], item["link"])
+```
+</CodeGroup>
+
+## CORS Errors in the Browser
+
+If you're calling the Custom Search API directly from browser-side JavaScript, you'll encounter CORS (Cross-Origin Resource Sharing) errors when the request doesn't include a valid API key, or you may expose your API key in client-side code where it can be scraped.
+
+**Do not call the Custom Search API directly from the browser.** Your API key would be visible to anyone who inspects the network requests or views the page source, and anyone who finds it could use your quota.
+
+Instead, proxy API requests through your own server:
+
+```
+Browser → Your Server (adds API key) → Google Custom Search API
+```
+
+**Example server-side proxy in Node.js (Express):**
+
+```js
+const express = require("express");
+const fetch = require("node-fetch");
+const app = express();
+
+app.get("/api/search", async (req, res) => {
+  const { q, start = 1 } = req.query;
+
+  if (!q) return res.status(400).json({ error: "Query parameter 'q' is required" });
+
+  const url = new URL("https://www.googleapis.com/customsearch/v1");
+  url.searchParams.set("key", process.env.GOOGLE_API_KEY); // Key stays server-side
+  url.searchParams.set("cx", process.env.SEARCH_ENGINE_ID);
+  url.searchParams.set("q", q);
+  url.searchParams.set("start", start);
+
+  try {
+    const apiRes = await fetch(url.toString());
+    const data = await apiRes.json();
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: "Search request failed" });
+  }
+});
+
+app.listen(3000);
+```
+
+Your browser-side code then calls `/api/search?q=your+query` on your own domain, where CORS is not an issue and your API key is never exposed.
+
+## Outdated or Cached Results
+
+The Custom Search API reflects Google's crawl index, which is updated continuously but not in real time. If you're seeing stale results for a URL that has been updated or removed, there are a few approaches:
+
+**Use `dateRestrict` to surface fresh content**
+
+The `dateRestrict` parameter limits results to content indexed within a specified time window. This doesn't guarantee the page was published or updated recently — it means Google's crawler last indexed it within that window.
+
+```bash
+# Results indexed in the past week
+curl "https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=product+launch&dateRestrict=w1"
+
+# Results indexed in the past day
+curl "https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=breaking+news&dateRestrict=d1"
+```
+
+`dateRestrict` format: `d[N]` = past N days, `w[N]` = past N weeks, `m[N]` = past N months, `y[N]` = past N years.
+
+**Use `sort=date` to rank fresh results higher**
+
+Adding `sort=date` re-ranks results from most recently indexed to oldest, which complements `dateRestrict` when you want both recency filtering and recency ordering.
+
+**Understanding cache clearing limitations**
+
+The Custom Search API does not expose a way to flush Google's index cache for a specific URL. If a page has been removed or significantly changed and you need Google to re-crawl it quickly, the correct tool is [Google Search Console](https://search.google.com/search-console) — use the **URL Inspection** tool and request indexing. However, re-indexing through Search Console affects google.com results and does not provide a guaranteed timeline for the Custom Search API index to update.
+
+<Tip>
+If you're experiencing unexpected errors that don't match any of the issues described on this page — especially if they're intermittent and affect many users simultaneously — check the [Google Cloud Status Dashboard](https://status.cloud.google.com) before spending time debugging your own code. Google occasionally has partial outages affecting specific APIs or regions, and the dashboard is updated in near-real time.
+</Tip>

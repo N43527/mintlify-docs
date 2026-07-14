@@ -1,0 +1,152 @@
+---
+title: "Search Queries: Syntax, Operators, and Query Types"
+sidebarTitle: "Search Queries"
+description: "Learn how to construct Google search queries using operators, boolean logic, and special syntax to find exactly what you need."
+---
+
+A search query is the string of text you send to Google to describe the information you're looking for. Behind that simple input is a rich syntax that lets you express precise intent — restricting results to a specific site, requiring exact phrases, excluding unwanted terms, or limiting content to a particular file type or date range. This page covers everything you need to know about constructing queries, both for end-users typing in a search box and for developers passing a `q` parameter through the Custom Search JSON API.
+
+## Basic Query Syntax
+
+At its simplest, a query is one or more words separated by spaces. Google treats a space as an implicit **AND**, meaning every token must be present (or semantically relevant) in a result for that result to be returned.
+
+- `climate change policy` — returns pages relevant to all three terms
+- `"climate change policy"` — wrapping a phrase in **double quotes** requires the exact phrase to appear in the document, preserving word order
+- Capitalization is **ignored** — `Climate Change` and `climate change` produce identical results
+- Common stop words (like "the", "a", "is") are typically ignored unless they form part of a quoted phrase
+
+**Phrase matching** is the most reliable way to narrow results when you need a specific multi-word expression. Use it for proper nouns, technical terms, or titles:
+
+```
+"transformer architecture" neural network
+```
+
+This returns pages that contain the exact string "transformer architecture" and are also relevant to "neural network".
+
+## Boolean Operators
+
+Google supports three boolean operators that let you explicitly control how terms are combined.
+
+**AND (default)**
+
+Spaces between terms act as AND. You don't need to type it explicitly, but you can for clarity in complex queries.
+
+```
+python AND "data science" AND tutorial
+```
+
+**OR**
+
+Use `OR` (uppercase) to broaden a query so that either term satisfies the condition. This is useful when your target concept has multiple common names.
+
+```
+"machine learning" OR "artificial intelligence" applications
+```
+
+**NOT / Minus (`-`)**
+
+Prefix a term with a hyphen to exclude pages containing that term. There must be no space between the `-` and the term.
+
+```
+jaguar -car -"apple" speed
+```
+
+This returns results about the jaguar animal while filtering out pages about the Jaguar car brand and Apple products.
+
+You can combine all three operators in a single query:
+
+```
+"open source" (license OR licensing) -proprietary site:github.com
+```
+
+## Search Operators
+
+Search operators are special keywords or symbols that modify where or how Google looks for your query terms. They are appended directly to terms with a colon and no space.
+
+| Operator | Syntax | Example | What it does |
+|----------|--------|---------|--------------|
+| `site:` | `site:example.com query` | `site:developer.mozilla.org fetch API` | Restricts results to a specific domain or subdomain |
+| `filetype:` | `filetype:ext query` | `filetype:pdf machine learning tutorial` | Returns only files of the specified type |
+| `intitle:` | `intitle:word query` | `intitle:review noise-cancelling headphones` | Requires the word to appear in the page title |
+| `inurl:` | `inurl:word query` | `inurl:docs authentication` | Requires the word to appear somewhere in the URL |
+| `before:` | `before:YYYY-MM-DD query` | `before:2022-01-01 kubernetes` | Limits results to pages published before the given date |
+| `after:` | `after:YYYY-MM-DD query` | `after:2023-06-01 GPT-4` | Limits results to pages published after the given date |
+| `related:` | `related:example.com` | `related:techcrunch.com` | Finds sites similar in content or audience to the given URL |
+| `cache:` | `cache:example.com/page` | `cache:example.com/blog/post` | Returns Google's most recently cached snapshot of the page |
+
+> Operators can be combined freely. For example, `site:reddit.com intitle:tutorial filetype:` is not valid — `filetype:` applies to indexed file types, not HTML discussions — but `site:reddit.com intitle:tutorial python` is perfectly legal.
+
+## Query Types
+
+Google organizes search results into several verticals, each optimized for a different kind of content. When using the Custom Search JSON API, you target a specific search type using the `searchType` parameter.
+
+<Tabs>
+  <Tab title="Web">
+    The default search type. Returns ranked HTML pages from across the indexed web (or your restricted CSE corpus). This is what runs when you omit `searchType` from your API request entirely.
+
+    Best for: articles, documentation, forums, product pages, and general informational content.
+  </Tab>
+  <Tab title="Image">
+    Set `searchType=image` to retrieve image results. Each result includes image-specific fields such as `image.contextLink` (the hosting page), `image.thumbnailLink`, width, height, and MIME type.
+
+    Best for: photo galleries, visual assets, diagrams, and product imagery.
+  </Tab>
+  <Tab title="News">
+    News results are not a separate `searchType` in the CSE API, but you can approximate a news-focused corpus by combining the `dateRestrict` filter with a news-oriented site restriction or the `sort=date` parameter to surface the freshest articles first.
+
+    Best for: current events, press releases, and time-sensitive reporting.
+  </Tab>
+  <Tab title="Video">
+    Video results surface pages where a video is the primary content element. As with news, there is no dedicated `searchType=video` in the CSE API; use `siteSearch` restricted to video platforms (e.g., `youtube.com`) or rely on `pagemap` fields to identify video-rich results in your parsing logic.
+
+    Best for: tutorials, walkthroughs, product demos, and recorded talks.
+  </Tab>
+</Tabs>
+
+## API Query Parameter
+
+Every search request to the Custom Search JSON API passes your query string as the `q` parameter. The same natural language processing and operator syntax described above apply exactly — the API is not a simplified subset of the search interface.
+
+The base endpoint is:
+
+```
+GET https://www.googleapis.com/customsearch/v1
+```
+
+Required parameters for every call:
+
+| Parameter | Description |
+|-----------|-------------|
+| `key` | Your Google Cloud API key |
+| `cx` | Your Custom Search Engine ID |
+| `q` | The query string |
+
+<CodeGroup>
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=site:developer.mozilla.org \"fetch API\" tutorial"
+```
+
+```js JavaScript
+const params = new URLSearchParams({
+  key: "YOUR_API_KEY",
+  cx: "YOUR_SEARCH_ENGINE_ID",
+  q: 'site:developer.mozilla.org "fetch API" tutorial',
+});
+
+const response = await fetch(
+  `https://www.googleapis.com/customsearch/v1?${params}`
+);
+const data = await response.json();
+
+console.log(data.items); // Array of result objects
+```
+</CodeGroup>
+
+The `q` value is URL-encoded automatically by `URLSearchParams` in JavaScript and by `--data-urlencode` in curl. You should never manually percent-encode operators like `site:` or quotes — pass them as plain text and let the HTTP layer handle encoding.
+
+<Tip>
+  Combine operators intentionally and keep your base query focused. A query like `site:docs.example.com intitle:authentication after:2023-01-01` is highly targeted and will return a small, high-signal result set — ideal for a documentation search widget. Adding too many unrelated terms degrades precision. When building a search interface, let users supply the free-text portion and apply site restrictions or date filters programmatically on the server side.
+</Tip>

@@ -1,0 +1,247 @@
+---
+title: "Filters and Search Parameters: Refine Your Results"
+sidebarTitle: "Filters"
+description: "Learn how to use Google's filter parameters to narrow search results by date, language, region, content type, and more."
+---
+
+Filters let you transform a broad query into a precisely scoped search by telling the API exactly what kind of content you want — and what you don't. Without filters, Google returns the results it judges most relevant across all languages, dates, regions, and file types. With filters, you can pin results to the last 48 hours, restrict them to documents in French, exclude adult content, or limit the corpus to a specific subdomain. This page covers every major filter parameter available in the Custom Search JSON API, with examples you can copy directly into your integration.
+
+## Date Filters
+
+Two mechanisms control how date affects your results: **`dateRestrict`** limits results to a rolling time window, and **`sort=date`** re-ranks results by publication date rather than relevance.
+
+### dateRestrict
+
+The `dateRestrict` parameter accepts a compact syntax that describes a window relative to today:
+
+| Value | Meaning |
+|-------|---------|
+| `d[N]` | Last N days (e.g., `d1` = last 24 hours, `d7` = last week) |
+| `w[N]` | Last N weeks (e.g., `w2` = last two weeks) |
+| `m[N]` | Last N months (e.g., `m3` = last three months) |
+| `y[N]` | Last N years (e.g., `y1` = last year) |
+
+Use `dateRestrict` when you want to guarantee that no result is older than a certain age — for example, a news widget that should only show content from the past 24 hours:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=AI regulation" \
+  --data-urlencode "dateRestrict=d1"
+```
+
+### sort=date
+
+Adding `sort=date` to a request tells Google to order results by publication date (newest first) rather than by relevance score. Unlike `dateRestrict`, it does not remove older results — it just re-orders them. Use it when you want the freshest content surfaced first but don't need a hard cutoff:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=kubernetes release notes" \
+  --data-urlencode "sort=date"
+```
+
+You can combine both in the same request to get the most recent results, sorted by date:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=kubernetes release notes" \
+  --data-urlencode "dateRestrict=m3" \
+  --data-urlencode "sort=date"
+```
+
+## Language and Region
+
+Two parameters control the linguistic and geographic scope of your results.
+
+### lr — Language Restrict
+
+The `lr` parameter filters results to pages written in a specific language. It uses the format `lang_XX`, where `XX` is an ISO 639-1 language code.
+
+| `lr` Value | Language |
+|------------|----------|
+| `lang_en` | English |
+| `lang_fr` | French |
+| `lang_de` | German |
+| `lang_es` | Spanish |
+| `lang_pt` | Portuguese |
+| `lang_it` | Italian |
+| `lang_nl` | Dutch |
+| `lang_ja` | Japanese |
+| `lang_ko` | Korean |
+| `lang_zh-CN` | Chinese (Simplified) |
+| `lang_zh-TW` | Chinese (Traditional) |
+| `lang_ar` | Arabic |
+| `lang_ru` | Russian |
+| `lang_pl` | Polish |
+| `lang_sv` | Swedish |
+
+Example — restrict results to German-language pages:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=Datenschutz DSGVO" \
+  --data-urlencode "lr=lang_de"
+```
+
+### gl — Geolocation
+
+The `gl` parameter biases results toward a specific country, using a two-letter ISO 3166-1 Alpha-2 country code (e.g., `us`, `gb`, `fr`, `de`, `jp`). Unlike `lr`, `gl` doesn't exclude pages from other countries — it signals to the ranking model that results relevant to the specified country should be preferred.
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=bank holiday dates" \
+  --data-urlencode "gl=gb"
+```
+
+Use `lr` and `gl` together for a fully localized experience — for example, `lr=lang_fr&gl=fr` targets French-language content from France specifically.
+
+## Safe Search
+
+The `safe` parameter controls whether explicit or adult-oriented content is filtered from results. It accepts two values:
+
+| Value | Behavior |
+|-------|----------|
+| `active` | Filters explicit sexual content from results (default for most CSE configurations) |
+| `off` | Disables SafeSearch filtering; all indexed content is eligible to appear |
+
+```bash curl
+# Enable SafeSearch
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=swimwear" \
+  --data-urlencode "safe=active"
+```
+
+Always set `safe=active` for any consumer-facing product, especially applications accessible to minors. Your Custom Search Engine control panel also lets you enforce SafeSearch at the engine level so it cannot be overridden by individual API requests.
+
+## File Type
+
+The `fileType` parameter restricts results to documents of a specific format. This is the API equivalent of the `filetype:` search operator and accepts the same values.
+
+Supported file types include:
+
+| Value | Format |
+|-------|--------|
+| `pdf` | Adobe PDF |
+| `doc` / `docx` | Microsoft Word |
+| `xls` / `xlsx` | Microsoft Excel |
+| `ppt` / `pptx` | Microsoft PowerPoint |
+| `txt` | Plain text |
+| `rtf` | Rich Text Format |
+| `swf` | Adobe Flash (legacy) |
+| `ps` | PostScript |
+
+Example — find only PDF whitepapers about zero-trust security:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=zero trust security architecture" \
+  --data-urlencode "fileType=pdf"
+```
+
+## Custom Site Restrict
+
+Two parameters let you scope results to a specific domain or path — useful when you want to layer an additional site constraint on top of your CSE's base configuration.
+
+**`siteSearch`** specifies the domain or URL prefix to restrict (or exclude):
+
+```
+siteSearch=docs.example.com
+```
+
+**`siteSearchFilter`** controls whether the site is included or excluded:
+
+| Value | Behavior |
+|-------|----------|
+| `i` | Include — only return results from the specified site |
+| `e` | Exclude — omit results from the specified site |
+
+Example — search only within `support.example.com`:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=password reset" \
+  --data-urlencode "siteSearch=support.example.com" \
+  --data-urlencode "siteSearchFilter=i"
+```
+
+Example — exclude results from a specific domain:
+
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=password reset" \
+  --data-urlencode "siteSearch=spam-domain.com" \
+  --data-urlencode "siteSearchFilter=e"
+```
+
+## Combining Filters
+
+Filters compose cleanly — you can pass as many as you need in a single request. The following example shows a realistic production query: English-language PDF reports about climate change, published within the last year, scoped to academic and government domains, with SafeSearch active.
+
+<CodeGroup>
+```bash curl
+curl -G "https://www.googleapis.com/customsearch/v1" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data-urlencode "cx=YOUR_SEARCH_ENGINE_ID" \
+  --data-urlencode "q=climate change impact report" \
+  --data-urlencode "lr=lang_en" \
+  --data-urlencode "gl=us" \
+  --data-urlencode "dateRestrict=y1" \
+  --data-urlencode "sort=date" \
+  --data-urlencode "fileType=pdf" \
+  --data-urlencode "safe=active" \
+  --data-urlencode "siteSearch=.gov .edu" \
+  --data-urlencode "siteSearchFilter=i" \
+  --data-urlencode "num=10"
+```
+
+```js JavaScript
+const params = new URLSearchParams({
+  key: "YOUR_API_KEY",
+  cx: "YOUR_SEARCH_ENGINE_ID",
+  q: "climate change impact report",
+  lr: "lang_en",
+  gl: "us",
+  dateRestrict: "y1",
+  sort: "date",
+  fileType: "pdf",
+  safe: "active",
+  siteSearch: ".gov .edu",
+  siteSearchFilter: "i",
+  num: "10",
+});
+
+const response = await fetch(
+  `https://www.googleapis.com/customsearch/v1?${params}`
+);
+const data = await response.json();
+
+data.items?.forEach((item) => {
+  console.log(`[${item.displayLink}] ${item.title}`);
+  console.log(`  ${item.link}`);
+  console.log(`  ${item.snippet}\n`);
+});
+```
+</CodeGroup>
+
+When combining multiple filters, test your query incrementally — start with just `q`, then add filters one at a time. Over-constraining a query (for example, combining a narrow `dateRestrict` with a strict `siteSearch` and a `fileType`) can reduce the result set to zero, especially on smaller corpora.
+
+<Warning>
+  Several filter parameters — including `dateRestrict`, `sort=date`, and higher `num` values with deep pagination — are subject to availability based on your billing tier and CSE configuration. If a filter appears to have no effect, verify that your Custom Search Engine is configured to support it in the [Programmable Search Engine control panel](https://programmablesearchengine.google.com/) and that your project is enrolled in a paid API plan. Free-tier accounts are limited to 100 queries per day and may see degraded filter precision on low-traffic corpora.
+</Warning>

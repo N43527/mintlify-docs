@@ -1,0 +1,159 @@
+---
+title: "Secure Your Google Account: 2FA, API Keys, and Audit Logs"
+sidebarTitle: "Security"
+description: "Harden your Google account with two-factor authentication, review active sessions, restrict API key usage, and monitor your security activity."
+---
+
+Securing your Google account protects not only your personal data — email, documents, photos — but also any API keys and Cloud projects that depend on it. Google provides a layered set of security controls: two-step verification to guard against unauthorized sign-ins, session management to revoke access from devices you no longer use, API key restrictions to limit the blast radius of a leaked credential, a guided Security Checkup wizard, and proactive security alerts for suspicious activity. This page walks you through each control and the best practices to apply them.
+
+## Two-Factor Authentication (2FA)
+
+Two-Step Verification (Google's term for 2FA) adds a second layer of protection beyond your password. Even if someone obtains your password, they cannot sign in without also passing the second factor. Google supports several second-factor methods, listed from strongest to weakest:
+
+- **Hardware security key** (e.g., YubiKey, Google Titan Key) — phishing-resistant; requires physical possession of the key
+- **Google Prompt** — a push notification sent to your signed-in Android or iOS device; tap "Yes" to approve
+- **Authenticator app** (e.g., Google Authenticator, Authy) — generates a time-based one-time password (TOTP) that refreshes every 30 seconds
+- **SMS / voice call fallback** — a 6-digit code sent to your phone number; the least secure option but better than no 2FA
+
+<Steps>
+  <Step title="Open your Google Account security settings">
+    Go to [myaccount.google.com/security](https://myaccount.google.com/security) and sign in if prompted.
+  </Step>
+  <Step title="Find 2-Step Verification">
+    Under the **How you sign in to Google** section, click **2-Step Verification**. If it shows "Off", click through to the setup flow.
+  </Step>
+  <Step title="Verify your identity">
+    Google will ask you to re-enter your password and may send a verification code to a phone number already associated with your account. Complete this step to proceed.
+  </Step>
+  <Step title="Choose your primary second factor">
+    Google will prompt you to set up **Google Prompt** first (if you have an Android or iOS device signed into your account). To use a hardware key or authenticator app instead, click **Show more options** and select your preferred method.
+
+    - **For a hardware key**: Insert or tap your key when prompted and follow the on-screen instructions to register it.
+    - **For an authenticator app**: Scan the QR code displayed on screen with your authenticator app, then enter the 6-digit code the app generates to confirm the link.
+    - **For SMS**: Enter your phone number, choose SMS or voice call, and enter the code you receive.
+  </Step>
+  <Step title="Add backup codes">
+    After your primary second factor is set up, Google will offer you **backup codes** — a set of 10 single-use codes you can use if you lose access to your primary second factor. Download or print these codes and store them somewhere safe and offline.
+  </Step>
+  <Step title="Turn on 2-Step Verification">
+    Click **Turn On** to activate 2-Step Verification. Going forward, every sign-in to your Google account from a new device will require both your password and your chosen second factor.
+  </Step>
+</Steps>
+
+<Tip>
+If you use your Google account to access the Google Cloud Console or manage API keys, consider enrolling in the **Advanced Protection Program** (g.co/advancedprotection), which mandates hardware security keys and provides the strongest available account protections.
+</Tip>
+
+## Active Sessions
+
+Google lets you see every device and browser session currently signed in to your account and sign out of any you don't recognize.
+
+<Steps>
+  <Step title="Open the Devices panel">
+    Go to [myaccount.google.com/device-activity](https://myaccount.google.com/device-activity) (or navigate to **Security > Your devices** in your Google Account).
+  </Step>
+  <Step title="Review signed-in devices">
+    You'll see a list of devices including their type, operating system, approximate location (based on IP), and the last time they accessed your account.
+  </Step>
+  <Step title="Sign out a specific device">
+    Click on any device you don't recognize or no longer use, then click **Sign out**. The session is immediately invalidated.
+  </Step>
+  <Step title="Sign out of all other sessions">
+    To sign out of every session except the one you're currently using, scroll to the bottom of the security page and click **See all activity** under Recent security activity, or use the **Sign out of all other web sessions** link available in some Google products like Gmail's footer.
+  </Step>
+</Steps>
+
+If you see a device you don't recognize and you didn't simply forget about it, change your password immediately and review your recovery information after signing out those sessions.
+
+## API Key Security
+
+API keys are credentials that authorize requests to Google APIs. A compromised or misused key can lead to unexpected charges, data exposure, or abuse of your quota. Follow these practices to keep your keys secure.
+
+### Restrict Keys to Specific APIs
+
+By default, a new API key can call any Google API. Narrow its scope so that even if the key is exposed, an attacker can't use it for unintended APIs.
+
+1. Open the [Google Cloud Console API Credentials page](https://console.cloud.google.com/apis/credentials).
+2. Click on the name of the key you want to restrict.
+3. Under **API restrictions**, select **Restrict key** and choose only the APIs the key needs (e.g., Custom Search API).
+4. Click **Save**.
+
+### Restrict Keys to Specific Origins or IPs
+
+You can also limit where a key can be used geographically or by request source:
+
+- **HTTP referrers** — For keys used in browser-side code (not recommended; see the CORS section in the troubleshooting guide), restrict the key to specific domains.
+- **IP addresses** — For keys used in server-side code, restrict to your server's IP address or CIDR range. This is the preferred restriction for backend API usage.
+
+To configure this, go to the key's detail page in the Cloud Console, select **Application restrictions**, choose **IP addresses**, and enter the allowed IPs or ranges.
+
+### Rotate Keys Periodically
+
+Even if you have no reason to believe a key has been compromised, rotating keys regularly reduces risk. To rotate a key:
+
+1. Create a new key in the Cloud Console with the same restrictions as the old one.
+2. Update all systems and environment variables to use the new key.
+3. Verify the new key is working correctly.
+4. Delete the old key from the Cloud Console.
+
+### Store Keys Safely
+
+Never embed API keys directly in source code or commit them to version control. Instead:
+
+```bash
+# Set the key as an environment variable (bash/zsh)
+export GOOGLE_API_KEY="your_api_key_here"
+```
+
+```js
+// Access it in Node.js
+const apiKey = process.env.GOOGLE_API_KEY;
+```
+
+For production environments, use a secrets manager such as [Google Cloud Secret Manager](https://cloud.google.com/secret-manager), AWS Secrets Manager, or HashiCorp Vault rather than plain environment variables.
+
+### Monitor Key Usage
+
+The Cloud Console provides usage graphs for each API key. Review these regularly:
+
+1. Go to **APIs & Services > Credentials** in the Cloud Console.
+2. Click on a key name and scroll to the **Usage** section.
+3. Look for unexpected spikes in request volume, unusual request origins, or calls to APIs you didn't intend the key to access.
+
+You can also set up budget alerts and quota notifications in the **Billing** and **IAM & Admin** sections of the Cloud Console.
+
+<Warning>
+If you suspect your API key has been compromised — for example, you see unexpected charges or unrecognized API traffic — **delete the key immediately** in the Cloud Console and generate a new one. Do not simply rotate it; an attacker with the old key could continue using it until it is deleted. Navigate to [console.cloud.google.com/apis/credentials](https://console.cloud.google.com/apis/credentials), click the trash icon next to the key, and confirm deletion.
+</Warning>
+
+## Security Checkup
+
+Google's Security Checkup is a guided wizard that audits your account in one place. It reviews your recovery information, connected devices, third-party app access, recent security events, and Gmail settings, and it highlights any items that need your attention.
+
+To run a Security Checkup, visit [myaccount.google.com/security-checkup](https://myaccount.google.com/security-checkup). The wizard walks you through each category and lets you take action — such as removing a suspicious connected app or adding a recovery phone number — without leaving the wizard.
+
+Google recommends running a Security Checkup at least once every six months.
+
+## Security Alerts
+
+Google automatically monitors your account for suspicious activity and will notify you by email or push notification when it detects:
+
+- A sign-in from a new device or unfamiliar location
+- A sign-in attempt that was blocked
+- Changes to sensitive account settings (password, recovery email, 2-Step Verification)
+- Access by an app that has been identified as dangerous
+
+**To review recent security events:**
+
+1. Go to [myaccount.google.com/notifications](https://myaccount.google.com/notifications) to see a history of security-related notifications.
+2. For a detailed audit log, visit [myaccount.google.com/security#recent-activity](https://myaccount.google.com/security#recent-activity) and review the **Recent security activity** section.
+
+**If you receive an alert about activity you don't recognize:**
+
+1. Click **Check activity** in the alert email or notification.
+2. If you confirm you didn't perform the action, follow the on-screen prompts to secure your account — this typically involves changing your password and reviewing your recovery options and connected devices.
+3. If you did perform the action (e.g., you signed in from a new laptop), click **Yes, it was me** to dismiss the alert.
+
+<Note>
+Critical security notifications — such as a sign-in attempt from a new country — will always be sent to your recovery email and phone number, even if you've turned off other Google notification emails. Make sure your recovery information is current at [myaccount.google.com/recovery](https://myaccount.google.com/recovery).
+</Note>

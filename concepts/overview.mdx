@@ -1,0 +1,76 @@
+---
+title: "How Google Search Works: Platform Overview"
+sidebarTitle: "Overview"
+description: "Understand the key components of Google's search platform: the index, ranking, results, and how they fit together for developers and end-users."
+---
+
+Google's search platform is a global infrastructure that crawls, indexes, and ranks billions of web pages so you can retrieve the most relevant information in milliseconds. Whether you're building a custom search experience with the Google Custom Search JSON API or simply looking to understand what happens between a keystroke and a result page, this section walks you through every major layer of the system — from how content is discovered and stored, to how queries are interpreted, ranked, and finally delivered through a programmable API.
+
+## The Search Index
+
+The search index is Google's master catalog of the web. Googlebot — Google's web crawler — continuously follows links across the internet, fetching page content and feeding it into a processing pipeline that extracts text, structured data, and metadata. Once a page is processed, it is added (or updated) in the index, making it eligible to appear in search results.
+
+Two properties of the index matter most when you're building or optimizing for search:
+
+- **Coverage** — whether a given URL has been discovered and indexed at all. Pages that are blocked by `robots.txt`, behind a login wall, or otherwise inaccessible to Googlebot will not appear in results.
+- **Freshness** — how recently the stored version of a page reflects its live content. High-traffic pages may be re-crawled within hours; lower-priority pages might go weeks between crawls. Freshness directly affects how quickly new content surfaces in search results.
+
+For Custom Search Engine (CSE) users, you can restrict the index to a specific set of domains or URLs, giving you full control over the corpus your end-users search against.
+
+## Query Processing
+
+When you submit a search query, Google doesn't look for a literal string match in the index. Instead, it runs the raw input through a multi-stage natural language processing (NLP) pipeline:
+
+1. **Tokenization** — the query is split into individual tokens (words and phrases). Punctuation is stripped or interpreted as operators.
+2. **Stemming and normalization** — tokens are reduced to their root forms (for example, "running" and "runs" both map to "run") so the index can match variations without storing every inflection.
+3. **Synonym expansion** — Google maps tokens to semantic equivalents. A query for "automobile" will also return results about "cars" and "vehicles" when context supports it.
+4. **Intent classification** — the system infers whether you're looking for a webpage, an image, a local business, a factual answer, or a navigational destination, and adjusts the result types accordingly.
+
+As a developer, the most important implication is that the `q` parameter you send to the API is processed by the same pipeline, so you benefit from NLP without any extra work on your end.
+
+## Ranking
+
+Once a set of candidate documents is retrieved from the index, they are sorted by a ranking model that weighs hundreds of signals. The most significant categories are:
+
+- **Relevance** — how closely the page content, title, and headings match the query's tokens and inferred intent.
+- **Authority** — a measure of how many high-quality pages link to a given page (the original insight behind PageRank). More authoritative pages rank higher for competitive queries.
+- **Freshness** — for time-sensitive topics (news, software releases, recent events), recently updated pages receive a boost.
+- **Personalization signals** — when a user is signed in, their location, search history, and language preferences can influence result ordering. For API queries, you can approximate personalization through the `gl` (geolocation) and `lr` (language restrict) parameters.
+
+The exact weighting and interaction of these signals is proprietary and changes frequently. Rather than trying to reverse-engineer the algorithm, focus on producing accurate, well-structured, and authoritative content — the factors that have remained consistently important across every major ranking update.
+
+## The API Layer
+
+The [Google Custom Search JSON API](https://developers.google.com/custom-search/v1/overview) exposes search capabilities over a standard REST interface. Every request requires two credentials:
+
+| Parameter | Purpose |
+|-----------|---------|
+| `key` | Your Google Cloud API key, used for authentication and quota tracking |
+| `cx` | Your Custom Search Engine ID, which scopes the query to your configured index |
+
+The **Custom Search Engine (cx)** is the central configuration object. You create and manage it through the [Programmable Search Engine control panel](https://programmablesearchengine.google.com/), where you define which sites to search, enable SafeSearch, configure result features, and more. Every API call is tied to exactly one CSE.
+
+**Rate limits** are enforced at the project level:
+
+- The free tier allows **100 queries per day**.
+- Additional queries are billed at $5 per 1,000 queries, up to 10,000 queries per day.
+- Exceeding the daily maximum returns a `429 Too Many Requests` response.
+
+Plan your pagination strategy and caching layer with these limits in mind — see the [Results](/concepts/results) page for guidance on paginating efficiently.
+
+---
+
+<CardGroup cols={2}>
+  <Card title="Search Queries" icon="magnifying-glass" href="/concepts/search">
+    Learn query syntax, boolean operators, and special search operators to build precise queries.
+  </Card>
+  <Card title="Results" icon="list" href="/concepts/results">
+    Understand the result object structure, key fields, and how to paginate through large result sets.
+  </Card>
+  <Card title="Filters" icon="filter" href="/concepts/filters">
+    Narrow results by date, language, region, file type, and more using filter parameters.
+  </Card>
+  <Card title="API Overview" icon="code" href="/api/overview">
+    Full API reference: endpoints, authentication, request parameters, and response schemas.
+  </Card>
+</CardGroup>

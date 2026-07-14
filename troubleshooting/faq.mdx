@@ -1,0 +1,148 @@
+---
+title: "Google Search API Frequently Asked Questions"
+sidebarTitle: "FAQ"
+description: "Answers to the most common questions about Google Search, the Custom Search API, account management, quotas, and billing."
+---
+
+This FAQ addresses the most common questions developers and users have about the Google Custom Search API, how it differs from the standard google.com search experience, how quota and billing work, and what to do when things go wrong. If you're looking for step-by-step troubleshooting, see the [Common Issues](/troubleshooting/common-issues) page.
+
+<AccordionGroup>
+  <Accordion title="What is the Google Custom Search API?">
+    The Google Custom Search API is a programmable interface that lets you embed Google Search capabilities into your own applications, websites, or workflows. You can send a query and receive structured JSON results — including titles, URLs, snippets, and metadata — that you display and process however you choose.
+
+    It is distinct from the standard [google.com](https://www.google.com) search experience in several important ways:
+
+    - **Scope**: Results come from either a Custom Search Engine you've configured (which can be restricted to specific sites or the entire web) or from the broader Google index, depending on your setup.
+    - **Personalization**: The API does not apply the same personalization signals (signed-in user history, location, past behavior) that the browser-based experience uses.
+    - **Quota**: API access is subject to daily query limits and billing, whereas google.com is free for end users.
+    - **Result count**: Each API request returns a maximum of 10 results, and you can retrieve at most the first 100 results (10 pages of 10) for any given query.
+
+    To get started, you need a Google API key from the [Cloud Console](https://console.cloud.google.com) and a Custom Search Engine ID (cx) from [programmablesearch.google.com](https://programmablesearch.google.com).
+  </Accordion>
+
+  <Accordion title="How many free queries do I get per day?">
+    The Custom Search API includes **100 search queries per day at no charge**. This free tier resets at midnight Pacific Time.
+
+    Beyond 100 queries per day, usage is billed at **$5 USD per 1,000 additional queries**, up to a maximum of **10,000 queries per day**. If you need more than 10,000 queries per day, you must contact Google's sales team to discuss an enterprise agreement, as the self-serve billing cap is 10,000 queries/day.
+
+    You can review current pricing, enable billing, and monitor your usage on the [Custom Search API pricing page](https://developers.google.com/custom-search/v1/overview#pricing) and in the [Cloud Console billing dashboard](https://console.cloud.google.com/billing).
+
+    <Tip>
+      To avoid unexpected charges, set a **budget alert** in the Cloud Console. You can configure Google to notify you by email when your spending reaches a percentage of a monthly budget you define.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="What is a Custom Search Engine (cx)?">
+    A Custom Search Engine (CSE), identified in API requests by the `cx` parameter, is a search engine configuration you create and own. It defines the scope of what gets searched — you can restrict it to specific websites (e.g., only pages on `yourdomain.com`), include or exclude certain URL patterns, or configure it to search the entire web.
+
+    Your `cx` value is a unique alphanumeric identifier that looks like `017576662512468239146:omuauf_lfve`. You include it in every API request alongside your API key.
+
+    **To create a Custom Search Engine:**
+
+    1. Go to [programmablesearch.google.com](https://programmablesearch.google.com) and click **Add**.
+    2. Enter the sites you want to search, give your engine a name, and click **Create**.
+    3. After creation, click **Control Panel** for your engine to find your `cx` ID under **Setup > Basic**.
+
+    You can have multiple Custom Search Engines under a single Google account, each with different scopes and configurations.
+  </Accordion>
+
+  <Accordion title="Why am I getting a 403 error?">
+    A `403 Forbidden` response from the Custom Search API typically means one of three things:
+
+    **1. The Custom Search API is not enabled for your project.**
+    You must explicitly enable the Custom Search API in your Cloud Console project. Go to [console.cloud.google.com/apis/library](https://console.cloud.google.com/apis/library), search for "Custom Search API", and click **Enable**.
+
+    **2. Your daily quota has been exceeded.**
+    Once you've used your 100 free daily queries (or your paid quota), further requests return a 403 with a `dailyLimitExceeded` reason code. Check your quota usage in the Cloud Console under **APIs & Services > Custom Search API > Quotas**.
+
+    **3. Your API key restrictions are too tight.**
+    If you've restricted your key to specific IP addresses or HTTP referrers, requests that don't match those restrictions will be rejected with a 403. Verify that the IP address or domain making the request matches the restrictions you've configured on the key in the Cloud Console. When debugging, you can temporarily remove all restrictions to confirm the key itself is valid, then re-apply restrictions.
+
+    Check the `error.errors[0].reason` field in the JSON error response body — it will tell you exactly which condition caused the 403.
+  </Accordion>
+
+  <Accordion title="Why are my results different from google.com?">
+    Results from the Custom Search API may differ from what you see on [google.com](https://www.google.com) for several reasons:
+
+    - **Custom Search Engine scope**: If your `cx` is configured to search only specific sites or URL patterns, your results are limited to that scope. Even a "search the entire web" CSE may not have identical coverage to the main Google index.
+    - **No personalization**: google.com tailors results based on your search history, location, device, and other signals. The API does not apply these personalization signals by default.
+    - **SafeSearch defaults**: The API may apply different SafeSearch defaults than your browser session.
+    - **Index freshness**: The CSE index may not be updated at exactly the same frequency as the main google.com index.
+    - **Feature differences**: google.com results include Knowledge Panels, Featured Snippets, local pack results, and other SERP features that are not returned by the Custom Search API.
+
+    If you need results that closely match google.com, ensure your CSE is set to search the entire web and that you're passing the appropriate `gl`, `hl`, and `safe` parameters.
+  </Accordion>
+
+  <Accordion title="Can I search Google Images or News via the API?">
+    **Yes, for both — with some caveats.**
+
+    **Image Search**: Add the `searchType=image` parameter to your API request to retrieve image results instead of web results. The response includes image metadata such as dimensions, thumbnail URL, and source page URL.
+
+    ```bash
+    curl "https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=golden+gate+bridge&searchType=image"
+    ```
+
+    **News Search**: The Custom Search API does not have a dedicated `searchType=news` parameter. However, you can approximate news search by:
+    - Restricting your Custom Search Engine to news domains (e.g., reuters.com, apnews.com, nytimes.com)
+    - Using the `sort=date` parameter to prioritize the most recently indexed results
+    - Using the `dateRestrict` parameter (e.g., `dateRestrict=d1` for the past day) to filter to recent content
+
+    Note that the [Google News](https://news.google.com) product itself does not have a public API. For structured news data, consider the [Google News Sitemap](https://support.google.com/news/publisher-center/answer/9605477) or third-party news APIs.
+  </Accordion>
+
+  <Accordion title="How do I increase my daily quota?">
+    The Custom Search API's self-serve quota is capped at **10,000 queries per day**. To access this full quota, you need to enable billing on your Cloud project:
+
+    1. Go to the [Cloud Console](https://console.cloud.google.com) and select your project.
+    2. Navigate to **Billing** and link a billing account (or create one with a valid payment method).
+    3. Once billing is enabled, you automatically gain access to paid queries at $5 per 1,000 queries, up to 10,000/day.
+
+    If 10,000 queries per day is insufficient for your use case, you'll need to contact [Google Cloud Sales](https://cloud.google.com/contact) to discuss a higher quota limit. There is no self-serve option to exceed the 10,000/day cap.
+
+    To monitor your usage in real time, go to **APIs & Services > Custom Search API > Quotas** in the Cloud Console.
+  </Accordion>
+
+  <Accordion title="Does the API support real-time results?">
+    The Custom Search API reflects Google's web index, which is continuously updated but not instantaneous. In practice:
+
+    - **Established pages** on major websites are typically indexed within hours to a few days of publication.
+    - **Brand new pages** or sites with low crawl priority may take longer to appear in results.
+    - There is no guarantee that a page published minutes ago will be retrievable via the API.
+
+    To bias your results toward the most recently indexed content, use these parameters:
+
+    - **`dateRestrict`**: Limits results to pages indexed within a time range. For example, `dateRestrict=d1` returns results from the past day, `dateRestrict=w1` from the past week, and `dateRestrict=m3` from the past 3 months.
+    - **`sort=date`**: Sorts results by date (most recent first) rather than by relevance. This can surface newer pages that relevance ranking might otherwise bury.
+
+    ```bash
+    # Results from the past 24 hours, sorted by date
+    curl "https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=breaking+news&dateRestrict=d1&sort=date"
+    ```
+
+    Note that using `sort=date` may reduce result quality since very new pages may not have accumulated the relevance signals (links, engagement) that older pages have.
+  </Accordion>
+
+  <Accordion title="How do I delete my search history?">
+    Your Google Search history is stored in **My Activity** and is separate from the Custom Search API, which doesn't record user search history in your account.
+
+    To view and delete your Google Search history:
+
+    1. Go to [myactivity.google.com](https://myactivity.google.com) and sign in.
+    2. In the left sidebar, click **Other Google activity** or use the search bar to filter to **Search** activity.
+    3. To delete individual queries, click the three-dot menu next to an entry and select **Delete**.
+    4. To delete all search history, click **Delete** > **All time** and confirm.
+
+    You can also set up **auto-delete** so that your activity is automatically removed after 3, 18, or 36 months. Go to [myaccount.google.com/activitycontrols](https://myaccount.google.com/activitycontrols), click **Web & App Activity**, and configure the Auto-delete option.
+  </Accordion>
+
+  <Accordion title="Can I use the API for commercial projects?">
+    Yes, with conditions. The Custom Search API is available for commercial use under Google's Terms of Service and the API-specific terms. Key points to be aware of:
+
+    - You may not use the API to create a product that competes directly with Google Search as a standalone search engine.
+    - You must comply with Google's [Terms of Service](https://developers.google.com/terms), the [Custom Search Terms of Service](https://developers.google.com/custom-search/terms), and applicable law.
+    - You may not cache or store search results beyond what is permitted for transient display to end users without explicit written permission from Google.
+    - Attribution requirements apply: you must display the "Powered by Google" logo or similar attribution as specified in the branding guidelines.
+
+    Review the full [Google APIs Terms of Service](https://developers.google.com/terms) and the [Custom Search API terms](https://developers.google.com/custom-search/terms) before launching a commercial product. If you have specific questions about your use case, consider consulting Google Cloud's enterprise support or legal counsel.
+  </Accordion>
+</AccordionGroup>
