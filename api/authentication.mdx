@@ -1,7 +1,7 @@
 ---
-title: "Authenticate Google Custom Search API Requests"
-sidebarTitle: "Auth"
-description: "How to pass your Google API key with every Custom Search request using the key query parameter or Authorization header."
+title: "Authenticate Your Google Custom Search API Requests"
+sidebarTitle: "Authentication"
+description: "How to authenticate Google Custom Search API requests using the key query parameter or Authorization header, plus common auth error fixes."
 ---
 
 Every request you send to the Google Custom Search API must be authenticated with a valid Google API key. Without a key, the API returns a `401 Unauthorized` error and no results are served. Your API key identifies your project, enforces your quota, and lets Google attribute usage to your account so you can monitor consumption in the Cloud Console.
@@ -14,7 +14,7 @@ Every request you send to the Google Custom Search API must be authenticated wit
 
 The most straightforward authentication method is appending your API key as a `key` query parameter on every request URL:
 
-```
+```text
 https://www.googleapis.com/customsearch/v1?key=YOUR_API_KEY&cx=YOUR_CX&q=example
 ```
 

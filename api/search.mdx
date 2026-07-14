@@ -1,14 +1,14 @@
 ---
-title: "GET /customsearch/v1 — Execute a Search Query"
+title: "GET /customsearch/v1 — Execute a Google Search Query"
 sidebarTitle: "Search"
-description: "GET /customsearch/v1 — execute a Google Custom Search query. Required params: key, cx, q. Returns up to 10 result items per page."
+description: "GET /customsearch/v1 — execute a Google Custom Search query. Required params: key, cx, q. Returns up to 10 result items per page with full metadata."
 ---
 
 The `/customsearch/v1` endpoint is the single entry point for all Google Custom Search queries. You send an HTTP GET request with your API key, Custom Search Engine ID, and a query string, and the API returns a ranked list of up to 10 web pages or images along with metadata about the overall result set. You can refine results, paginate through them, and restrict them by language, region, file type, and more — all through query parameters on the same endpoint.
 
 ## Endpoint
 
-```
+```text
 GET https://www.googleapis.com/customsearch/v1
 ```
 

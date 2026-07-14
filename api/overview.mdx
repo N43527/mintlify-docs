@@ -1,7 +1,7 @@
 ---
-title: "Google Custom Search API Reference Overview"
+title: "Google Custom Search API — Complete Reference Overview"
 sidebarTitle: "Overview"
-description: "Complete reference for the Google Custom Search REST API: base URL, versioning, request format, response envelope, and rate limits."
+description: "Complete reference for the Google Custom Search REST API: base URL, versioning, all endpoints, request format, response envelope, and rate limits."
 ---
 
 The Google Custom Search API lets you embed Google Search results directly into your application. By querying a single REST endpoint, you retrieve ranked web pages, images, and structured metadata for any query — scoped to a specific Custom Search Engine (CSE) or the open web — without operating your own crawler or index.
@@ -10,7 +10,7 @@ The Google Custom Search API lets you embed Google Search results directly into 
 
 All requests to the Custom Search API target the following base URL:
 
-```
+```text
 https://www.googleapis.com/customsearch/v1
 ```
 
@@ -26,12 +26,34 @@ The API is currently at **version 1 (v1)**, reflected in the base URL path. Goog
 
 No versioning parameter is required in requests; the version is fixed by the path segment `v1`.
 
+## Endpoints
+
+The Custom Search API exposes the following public endpoints. Each is documented in full on its dedicated reference page.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/customsearch/v1` | Execute a search query and retrieve ranked results. |
+| `GET` | `/customsearch/v1/results/{id}` | Retrieve a specific result by its unique ID. |
+| `POST` | `/customsearch/v1/filters` | Apply advanced filters to a search query. |
+| `POST` | `/customsearch/v1/webhooks` | Register a webhook endpoint to receive result notifications. |
+| `GET` | `/customsearch/v1/account` | Retrieve details for your API account. |
+| `PUT` | `/customsearch/v1/account/preferences` | Update account-level search preferences. |
+
 ## Request Format
 
-All Custom Search API operations use the **HTTP GET** method. There are no POST, PUT, PATCH, or DELETE operations on the search endpoint itself. Parameters are passed as **URL query string key-value pairs**:
+Custom Search API operations use standard HTTP methods — `GET`, `POST`, and `PUT` — depending on the endpoint. For `GET` requests, parameters are passed as **URL query string key-value pairs**:
 
-```
+```text
 GET https://www.googleapis.com/customsearch/v1?key=YOUR_KEY&cx=YOUR_CX&q=YOUR_QUERY
+```
+
+For `POST` and `PUT` requests, send parameters as a **JSON body** with `Content-Type: application/json`:
+
+```text
+POST https://www.googleapis.com/customsearch/v1/filters
+Content-Type: application/json
+
+{ "query": "YOUR_QUERY", "cx": "YOUR_CX" }
 ```
 
 Google's servers return responses as **`application/json`**. You do not need to set an `Accept` header, though doing so is harmless. Character encoding is always UTF-8.
@@ -40,7 +62,7 @@ Google's servers return responses as **`application/json`**. You do not need to 
 
 Every request requires your Google API key, passed as the `key` query parameter:
 
-```
+```text
 ?key=YOUR_API_KEY
 ```
 
@@ -102,7 +124,7 @@ When a request fails, the API returns an appropriate 4xx or 5xx HTTP status and 
     "errors": [
       {
         "message": "The caller does not have permission",
-        "domain": "youtube.quota",
+        "domain": "customsearch",
         "reason": "forbidden"
       }
     ]
@@ -128,9 +150,15 @@ Always check `error.errors[].reason` for the machine-readable error code to driv
     Execute a search query with required and optional parameters. Includes request and response examples.
   </Card>
   <Card title="Results" icon="list" href="/api/results">
-    Explore every field in a search result object, including pagemap and structured metadata.
+    Retrieve a specific result by ID and explore every field in a search result object.
   </Card>
   <Card title="Filters" icon="filter" href="/api/filters">
-    Narrow results by date, language, region, file type, safe search, and more.
+    Apply advanced filters to a query by date, language, region, file type, safe search, and more.
+  </Card>
+  <Card title="Webhooks" icon="bell" href="/api/webhooks">
+    Register a webhook endpoint to receive real-time push notifications for monitored queries.
+  </Card>
+  <Card title="Account" icon="user" href="/configuration/account">
+    Retrieve your account details and update account-level search preferences.
   </Card>
 </CardGroup>

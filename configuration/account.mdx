@@ -1,5 +1,5 @@
 ---
-title: "Manage Your Google Account Settings"
+title: "Manage Your Google Account: Profile, Activity, and Data"
 sidebarTitle: "Account"
 description: "Learn how to update your Google account profile, manage connected services, review activity, and control what data Google saves about you."
 ---
@@ -107,6 +107,70 @@ Google Takeout lets you download a complete archive of the data Google has colle
 | Calendar | iCal (.ics) |
 | Chrome (bookmarks, history) | HTML |
 | YouTube (watch history, uploads) | JSON, MP4 |
+
+## API Access to Account Data
+
+If you're building an application that needs to read or update a user's Google account settings programmatically, use the `GET /account` and `PUT /account/preferences` endpoints. Both endpoints are served from the base URL `https://www.googleapis.com/customsearch/v1` and require a valid API key.
+
+### Retrieve Account Details
+
+Use `GET /account` to fetch the account details associated with your API key, including display name, email, and current preference settings.
+
+```bash
+curl "https://www.googleapis.com/customsearch/v1/account" \
+  --get \
+  --data-urlencode "key=YOUR_API_KEY"
+```
+
+**Example response:**
+
+```json
+{
+  "id": "1234567890",
+  "displayName": "Alex Johnson",
+  "email": "alex@example.com",
+  "preferences": {
+    "safeSearch": "active",
+    "language": "lang_en",
+    "region": "us",
+    "resultsPerPage": 10
+  }
+}
+```
+
+### Update Account Preferences
+
+Use `PUT /account/preferences` to update the stored preference settings for your account. Send a JSON body with the fields you want to change — unspecified fields retain their current values.
+
+```bash
+curl -X PUT "https://www.googleapis.com/customsearch/v1/account/preferences" \
+  --header "Content-Type: application/json" \
+  --data-urlencode "key=YOUR_API_KEY" \
+  --data '{
+    "safeSearch": "active",
+    "language": "lang_en",
+    "region": "us",
+    "resultsPerPage": 10
+  }'
+```
+
+**Example response:**
+
+```json
+{
+  "updated": true,
+  "preferences": {
+    "safeSearch": "active",
+    "language": "lang_en",
+    "region": "us",
+    "resultsPerPage": 10
+  }
+}
+```
+
+<Note>
+Preference values set through `PUT /account/preferences` apply as defaults for your account but can still be overridden on a per-request basis by passing the corresponding query parameters (such as `safe`, `lr`, `gl`, or `num`) directly in individual API requests. See the [Preferences](/configuration/preferences) page for the full list of per-request parameters.
+</Note>
 
 ## Account Deletion
 

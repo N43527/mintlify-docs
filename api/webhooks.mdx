@@ -1,7 +1,7 @@
 ---
 title: "Google Search Webhooks: Real-Time Result Notifications"
 sidebarTitle: "Webhooks"
-description: "Register a webhook endpoint to receive real-time push notifications when Google Search detects new results for a monitored query."
+description: "Register a webhook to receive real-time push notifications when Google Search detects new results for a monitored query. Covers registration and payloads."
 ---
 
 Instead of repeatedly polling the Custom Search API to discover new results for a query, you can register a webhook and let Google push notifications directly to your server. When Google detects new or updated results for a monitored query, it sends an HTTP POST request to your endpoint with the new result data already embedded in the payload. This reference covers registering webhooks, validating incoming requests, understanding the payload structure, and managing your registered webhooks.
@@ -14,7 +14,7 @@ Instead of repeatedly polling the Custom Search API to discover new results for 
 
 Send a `POST` request to the webhooks endpoint to subscribe to notifications for a query:
 
-```
+```text
 POST https://www.googleapis.com/customsearch/v1/webhooks
 ```
 
@@ -181,7 +181,7 @@ Always use `crypto.timingSafeEqual` for the comparison — a naive string equali
 
 ### List All Registered Webhooks
 
-```
+```text
 GET https://www.googleapis.com/customsearch/v1/webhooks?key=YOUR_API_KEY
 ```
 
@@ -209,7 +209,7 @@ Returns an array of all webhook registrations for your project:
 
 ### Delete a Webhook
 
-```
+```text
 DELETE https://www.googleapis.com/customsearch/v1/webhooks/{webhookId}?key=YOUR_API_KEY
 ```
 

@@ -1,5 +1,5 @@
 ---
-title: "Search Results: Structure, Fields, and Pagination"
+title: "Search Results: Structure, Key Fields, and Pagination"
 sidebarTitle: "Results"
 description: "Understand the structure of Google search result objects, the key fields returned by the API, and how to paginate through large result sets."
 ---
@@ -122,6 +122,7 @@ For example, to retrieve results 11–20, set `start=11`. To retrieve results 21
 
 The following example shows how to build a paginated loop that walks through all available results, fetching one page at a time:
 
+<CodeGroup>
 ```js JavaScript
 async function* paginateResults(query, apiKey, cx) {
   const pageSize = 10;
@@ -177,6 +178,7 @@ curl -G "https://www.googleapis.com/customsearch/v1" \
   --data-urlencode "num=10" \
   --data-urlencode "start=11"
 ```
+</CodeGroup>
 
 ## Rich Results
 

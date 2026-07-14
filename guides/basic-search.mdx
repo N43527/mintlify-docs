@@ -1,5 +1,5 @@
 ---
-title: "Run Your First Google Search with the API"
+title: "Getting Started with the Google Custom Search JSON API"
 sidebarTitle: "Basic Search"
 description: "A step-by-step guide to sending a basic Google Custom Search query, reading the response, and displaying results in your application."
 ---
@@ -275,3 +275,60 @@ The examples below are complete, runnable scripts. Pass your search query as a c
 <Tip>
   Always check whether `data.items` (Node.js) or `data.get("items")` (Python) exists before iterating. The API omits the `items` field entirely when a query returns no results — it does **not** return an empty array. Treating a missing `items` as an empty list prevents unexpected runtime errors and gives your users a clean "no results" message instead of a crash.
 </Tip>
+
+---
+
+## Retrieving a Specific Result
+
+Once you have a result ID from a previous search response, you can retrieve its full details directly using `GET /results/{id}`. This is useful when you want to re-fetch a known result without re-running the full search query.
+
+```
+GET https://www.googleapis.com/customsearch/v1/results/{id}
+```
+
+| Parameter | Location | Description |
+|-----------|----------|-------------|
+| `id` | Path | The unique result identifier returned in the `items[].id` field of a search response |
+| `key` | Query | Your Google API key |
+
+<CodeGroup>
+  ```js Node.js
+  const API_KEY = process.env.GOOGLE_API_KEY;
+  const resultId = "RESULT_ID"; // The id from a previous search response
+
+  const url = new URL(
+    `https://www.googleapis.com/customsearch/v1/results/${encodeURIComponent(resultId)}`
+  );
+  url.searchParams.set("key", API_KEY);
+
+  const response = await fetch(url.toString());
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(`API error ${response.status}: ${err?.error?.message ?? response.statusText}`);
+  }
+
+  const result = await response.json();
+  console.log(result.title, result.link, result.snippet);
+  ```
+
+  ```python Python
+  import os
+  import requests
+  from urllib.parse import quote
+
+  API_KEY = os.environ["GOOGLE_API_KEY"]
+  result_id = "RESULT_ID"  # The id from a previous search response
+
+  url = f"https://www.googleapis.com/customsearch/v1/results/{quote(result_id, safe='')}"
+  params = {"key": API_KEY}
+
+  response = requests.get(url, params=params)
+  response.raise_for_status()
+
+  result = response.json()
+  print(result["title"], result["link"], result.get("snippet", ""))
+  ```
+</CodeGroup>
+
+The response is a single result object with the same shape as an element from the `items` array — `title`, `link`, `snippet`, `displayLink`, and an optional `pagemap` for structured metadata.

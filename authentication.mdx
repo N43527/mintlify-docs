@@ -1,7 +1,7 @@
 ---
 title: "Authenticate Google API Requests with API Keys and OAuth"
 sidebarTitle: "Authentication"
-description: "Learn how to get a Google API key, use it in every request, and handle OAuth 2.0 for accessing user-specific Google services."
+description: "Learn how to obtain a Google API key, include it in every request, and set up OAuth 2.0 for accessing user-specific Google services."
 ---
 
 Google's APIs support two authentication methods tailored to different use cases. **API keys** are the simplest option — they identify your application and grant access to public data such as Custom Search results. **OAuth 2.0** is required whenever your application needs to act on behalf of a user, for example reading someone's Gmail inbox, listing files in their Drive, or writing events to their Calendar. This page covers both methods, how to pass credentials correctly in every request, and how to handle the most common authentication errors.
@@ -106,7 +106,7 @@ Google's APIs support two authentication methods tailored to different use cases
 
     Redirect the user to the following URL (substituting your values):
 
-    ```bash
+    ```text
     https://accounts.google.com/o/oauth2/v2/auth
       ?client_id=YOUR_CLIENT_ID
       &redirect_uri=https://yourapp.com/oauth/callback

@@ -1,12 +1,101 @@
 ---
-title: "Search Result Object Fields and Structure"
+title: "GET /results/{id} — Retrieve a Search Result by ID"
 sidebarTitle: "Results"
-description: "Reference for every field in a Google Custom Search result object, including title, link, snippet, pagemap, and rich metadata."
+description: "Use GET /results/{id} to fetch a specific search result by its unique ID. Covers the endpoint, parameters, and every field in the result object."
 ---
 
-Each element in the `items[]` array of a Custom Search response represents a single search result — a web page or image that Google determined is relevant to your query. Understanding the structure of this object lets you render richer UI components, extract structured data for downstream processing, and display thumbnails, Open Graph metadata, and formatted URLs alongside your search results.
+The `GET /results/{id}` endpoint lets you retrieve a single, previously indexed search result directly by its unique identifier. This is useful when you have stored a result ID from an earlier search response and need to fetch the full details of that specific result — without re-running the entire search query. This page documents the endpoint itself and provides a complete field reference for every property in a result object.
+
+## Endpoint
+
+```text
+GET https://www.googleapis.com/customsearch/v1/results/{id}
+```
+
+## Path Parameters
+
+<ParamField path="id" type="string" required>
+  The unique identifier of the search result to retrieve. This value is returned as `cacheId` in the result objects from the [Search endpoint](/api/search). Example: `gQ3pMk8F2XsJ`.
+</ParamField>
+
+## Query Parameters
+
+<ParamField query="key" type="string" required>
+  Your Google API key. Must be included with every request. See [Authentication](/api/authentication) for details.
+</ParamField>
+
+## Example Request
+
+<CodeGroup>
+
+```bash cURL
+curl "https://www.googleapis.com/customsearch/v1/results/gQ3pMk8F2XsJ?key=YOUR_API_KEY"
+```
+
+```js Node.js
+const resultId = "gQ3pMk8F2XsJ";
+const params = new URLSearchParams({ key: process.env.GOOGLE_API_KEY });
+
+const response = await fetch(
+  `https://www.googleapis.com/customsearch/v1/results/${resultId}?${params}`
+);
+
+if (!response.ok) {
+  const err = await response.json();
+  throw new Error(`Failed to fetch result: ${err.error.message}`);
+}
+
+const result = await response.json();
+console.log(`${result.title} — ${result.link}`);
+```
+
+</CodeGroup>
+
+## Example Response
+
+```json
+{
+  "kind": "customsearch#result",
+  "title": "PyTorch: An Open Source Machine Learning Framework",
+  "htmlTitle": "PyTorch: An <b>Open Source Machine Learning</b> Framework",
+  "link": "https://pytorch.org/",
+  "displayLink": "pytorch.org",
+  "snippet": "An open source machine learning framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
+  "htmlSnippet": "An <b>open source machine learning</b> framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
+  "cacheId": "gQ3pMk8F2XsJ",
+  "formattedUrl": "https://pytorch.org/",
+  "pagemap": {
+    "cse_image": [
+      {
+        "src": "https://pytorch.org/assets/images/pytorch-logo.png"
+      }
+    ],
+    "cse_thumbnail": [
+      {
+        "src": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ...",
+        "width": "150",
+        "height": "84"
+      }
+    ],
+    "metatags": [
+      {
+        "og:title": "PyTorch",
+        "og:description": "An open source machine learning framework that accelerates the path from research prototyping to production deployment.",
+        "og:image": "https://pytorch.org/assets/images/pytorch-logo-dark.png",
+        "og:type": "website",
+        "og:url": "https://pytorch.org/",
+        "twitter:card": "summary_large_image"
+      }
+    ]
+  }
+}
+```
 
 ## Top-Level Result Fields
+
+<ResponseField name="kind" type="string">
+  Always `customsearch#result`. Identifies this object as a Custom Search result.
+</ResponseField>
 
 <ResponseField name="title" type="string">
   The plain-text title of the result page, typically derived from the HTML `<title>` element. Special characters are HTML-decoded so you can render this string directly in your UI without further parsing.
@@ -87,49 +176,6 @@ The `pagemap` object contains arrays of structured data objects keyed by type. E
 </ResponseField>
 
 </Expandable>
-
-## Full Response Example
-
-The following is a complete single result item as returned in the `items[]` array:
-
-```json
-{
-  "kind": "customsearch#result",
-  "title": "PyTorch: An Open Source Machine Learning Framework",
-  "htmlTitle": "PyTorch: An <b>Open Source Machine Learning</b> Framework",
-  "link": "https://pytorch.org/",
-  "displayLink": "pytorch.org",
-  "snippet": "An open source machine learning framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
-  "htmlSnippet": "An <b>open source machine learning</b> framework that accelerates the path from research prototyping to production deployment. Supported by Meta AI.",
-  "cacheId": "gQ3pMk8F2XsJ",
-  "formattedUrl": "https://pytorch.org/",
-  "pagemap": {
-    "cse_image": [
-      {
-        "src": "https://pytorch.org/assets/images/pytorch-logo.png"
-      }
-    ],
-    "cse_thumbnail": [
-      {
-        "src": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ...",
-        "width": "150",
-        "height": "84"
-      }
-    ],
-    "metatags": [
-      {
-        "og:title": "PyTorch",
-        "og:description": "An open source machine learning framework that accelerates the path from research prototyping to production deployment.",
-        "og:image": "https://pytorch.org/assets/images/pytorch-logo-dark.png",
-        "og:type": "website",
-        "og:url": "https://pytorch.org/",
-        "twitter:card": "summary_large_image",
-        "viewport": "width=device-width, initial-scale=1"
-      }
-    ]
-  }
-}
-```
 
 <Tip>
   Use `pagemap.cse_image[0].src` (or `pagemap.cse_thumbnail[0].src` for a smaller version) to display a visual thumbnail alongside each result. This significantly improves the scannability of your search results UI. Always include a fallback placeholder image for results where `pagemap` or `cse_image` is absent — not every page provides extractable images.

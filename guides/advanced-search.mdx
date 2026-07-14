@@ -127,6 +127,92 @@ In addition to inline operators, the API provides dedicated query parameters for
 
 ---
 
+## Applying Filters via the POST /filters Endpoint
+
+In addition to passing filter parameters inline on a `GET /search` request, you can apply a reusable filter configuration by calling `POST /filters`. This endpoint accepts a JSON body describing your filter rules and returns a filter object that you can reference by ID in subsequent search requests, keeping individual query URLs concise and making filter configurations easy to update in one place.
+
+```
+POST https://www.googleapis.com/customsearch/v1/filters
+```
+
+**Request body fields:**
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `dateRestrict` | string | Restrict results by recency — e.g. `d7` (past 7 days), `m3` (past 3 months) |
+| `lr` | string | Language restriction — e.g. `lang_en`, `lang_fr` |
+| `gl` | string | Country boost — ISO 3166-1 alpha-2 code, e.g. `us`, `gb` |
+| `safe` | string | SafeSearch setting: `active` or `off` |
+| `siteSearch` | string | Scope results to a specific domain, e.g. `docs.example.com` |
+| `siteSearchFilter` | string | `i` to include only the specified site, `e` to exclude it |
+| `fileType` | string | Restrict to a file extension, e.g. `pdf` |
+
+<CodeGroup>
+  ```js Node.js
+  const API_KEY = process.env.GOOGLE_API_KEY;
+
+  const response = await fetch(
+    `https://www.googleapis.com/customsearch/v1/filters?key=${API_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        dateRestrict: "m3",      // Past 3 months
+        lr: "lang_en",           // English results only
+        gl: "us",                // Boost US relevance
+        safe: "active",          // SafeSearch on
+        siteSearch: "docs.example.com",
+        siteSearchFilter: "i",   // Include only this site
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    const err = await response.json();
+    throw new Error(`API error ${response.status}: ${err?.error?.message ?? response.statusText}`);
+  }
+
+  const filter = await response.json();
+  console.log("Filter ID:", filter.id);
+  // Use filter.id in subsequent GET /search requests via the `filterId` parameter
+  ```
+
+  ```python Python
+  import os
+  import requests
+
+  API_KEY = os.environ["GOOGLE_API_KEY"]
+
+  payload = {
+      "dateRestrict": "m3",       # Past 3 months
+      "lr": "lang_en",            # English results only
+      "gl": "us",                 # Boost US relevance
+      "safe": "active",           # SafeSearch on
+      "siteSearch": "docs.example.com",
+      "siteSearchFilter": "i",    # Include only this site
+  }
+
+  response = requests.post(
+      f"https://www.googleapis.com/customsearch/v1/filters",
+      params={"key": API_KEY},
+      json=payload,
+  )
+  response.raise_for_status()
+
+  filter_obj = response.json()
+  print("Filter ID:", filter_obj["id"])
+  # Use filter_obj["id"] in subsequent GET /search requests via the filterId parameter
+  ```
+</CodeGroup>
+
+The response includes an `id` field. Pass that ID as the `filterId` query parameter on any `GET /search` request to apply the saved filter without repeating all the individual parameters.
+
+<Note>
+  Saved filters are associated with your API key. Create filters once and reuse them across multiple queries to keep your search requests clean and ensure consistent filtering behaviour across your integration.
+</Note>
+
+---
+
 ## Pagination
 
 The Custom Search API returns a maximum of 10 results per request. To retrieve more pages, use the `start` parameter to offset the result window. The first page starts at `start=1`, the second at `start=11`, the third at `start=21`, and so on (up to `start=91` for the tenth page — Google limits programmatic access to the first 100 results).

@@ -1,5 +1,5 @@
 ---
-title: "Set Up Google Alerts and Webhook Notifications"
+title: "Monitor Search Results with Google Alerts and Webhooks"
 sidebarTitle: "Notifications"
 description: "Configure Google Alerts for email notifications and use webhooks to receive real-time push notifications when search results change."
 ---
@@ -66,7 +66,7 @@ Before Google can deliver notifications to you, your endpoint must:
 Register your endpoint by calling the Webhooks API:
 
 ```bash
-curl -X POST https://searchapi.google.com/v1/webhooks \
+curl -X POST https://www.googleapis.com/customsearch/v1/webhooks \
   -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
